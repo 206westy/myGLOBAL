@@ -1,6 +1,5 @@
-# myATHENA3
+중요
 
-반도체 CS 엔지니어링 CIP 관리 플랫폼
 
 ## Tech Stack
 
