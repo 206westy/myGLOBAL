@@ -3,6 +3,7 @@
 import { LandingHeader } from '@/features/landing/components/landing-header';
 import { LandingFooter } from '@/features/landing/components/landing-footer';
 import { LandingCardGrid } from '@/features/landing/components/landing-card-grid';
+import { ImportStatusBadge } from '@/features/import/components/import-status-badge';
 
 export default function Home() {
   return (
@@ -23,6 +24,8 @@ export default function Home() {
       </section>
 
       <LandingFooter />
+
+      <ImportStatusBadge />
     </main>
   );
 }
