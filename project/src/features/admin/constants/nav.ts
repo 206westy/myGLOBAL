@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Upload, FileJson, Users, Building2, Sparkles } from 'lucide-react';
+import { Upload, FileJson, Users, Building2, Building, Boxes, Sparkles } from 'lucide-react';
 
 export interface AdminNavItem {
   href: string;
@@ -45,6 +45,18 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         label: 'Branch',
         icon: Building2,
         description: '지사/사업부 마스터',
+      },
+      {
+        href: '/admin/company',
+        label: 'Company',
+        icon: Building,
+        description: '회사/법인 마스터',
+      },
+      {
+        href: '/admin/model',
+        label: 'Model',
+        icon: Boxes,
+        description: '제품 모델 마스터',
       },
     ],
   },
