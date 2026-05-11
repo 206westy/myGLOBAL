@@ -20,13 +20,16 @@ Git Flow 기반 개발 시작 자동화. 코드 작업 전에 반드시 이 스�
    - 사용자가 이름을 지정하지 않았으면 작업 내용 기반으로 영어 kebab-case 이름 제안
    - 예: `feature/strategy-tab`, `feature/login-page`, `feature/chat-ui`
 
-3. **브랜치 생성 + 최신 코드 동기화**
+3. **브랜치 생성 + 최신 코드 동기화 + 원격 푸시**
    ```bash
    git checkout develop
    git pull origin develop
    git checkout -b feature/<기능명>
+   git push -u origin feature/<기능명>
    ```
+   - 빈 브랜치라도 원격에 바로 올린다. PR 머지 시 auto-delete 설정되어 있어 cleanup은 자동.
+   - 백업 + 협업 가시성 확보 목적.
 
 4. **확인 메시지 출력**
-   - 현재 브랜치명
+   - 현재 브랜치명 + 원격 추적 설정 완료
    - "작업을 시작하세요. 끝나면 /dev-finish 를 실행하세요."
