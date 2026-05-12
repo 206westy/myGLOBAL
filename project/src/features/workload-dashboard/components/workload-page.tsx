@@ -8,10 +8,13 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { Plus } from 'lucide-react';
+import { Responsive, WidthProvider, type Layout } from 'react-grid-layout';
 import { useChartCards } from '../hooks/use-chart-cards';
 import { type DimensionKey, type MetricKey, type IndexDef } from '../lib/types';
 import { IndexPalette } from './index-palette';
 import { ChartCard } from './chart-card';
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const METRIC_KEYS: MetricKey[]     = ['workload', 'pr', 'wpi', 'volume'];
 const DIMENSION_KEYS: DimensionKey[] = [
@@ -28,11 +31,15 @@ const isMetricKey = (k: string): k is MetricKey =>
 const isDimensionKey = (k: string): k is DimensionKey =>
   (DIMENSION_KEYS as string[]).includes(k);
 
+const COLS = { lg: 12, md: 12, sm: 12, xs: 12, xxs: 12 };
+const BREAKPOINTS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
+
 export function WorkloadPage() {
   const cards         = useChartCards((s) => s.cards);
   const addCard       = useChartCards((s) => s.addCard);
   const toggleMetric  = useChartCards((s) => s.toggleMetric);
   const addFilter     = useChartCards((s) => s.addFilter);
+  const setLayouts    = useChartCards((s) => s.setLayouts);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } })
@@ -56,6 +63,19 @@ export function WorkloadPage() {
     }
   };
 
+  const layouts = {
+    lg: cards.map((c) => ({ i: c.id, ...c.layout, minW: 4, minH: 8 })),
+  };
+
+  const handleLayoutChange = (current: Layout[]) => {
+    setLayouts(
+      current.map((l) => ({
+        id: l.i,
+        layout: { x: l.x, y: l.y, w: l.w, h: l.h },
+      })),
+    );
+  };
+
   return (
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
       <div className="flex">
@@ -63,18 +83,31 @@ export function WorkloadPage() {
           <IndexPalette />
         </aside>
 
-        <div className="min-w-0 flex-1 space-y-4 p-6">
-          {cards.map((card) => (
-            <ChartCard
-              key={card.id}
-              card={card}
-              removable={cards.length > 1}
-            />
-          ))}
+        <div className="min-w-0 flex-1 p-6">
+          <ResponsiveGridLayout
+            className="layout"
+            layouts={layouts}
+            breakpoints={BREAKPOINTS}
+            cols={COLS}
+            rowHeight={30}
+            margin={[16, 16]}
+            containerPadding={[0, 0]}
+            draggableHandle=".rgl-card-handle"
+            draggableCancel="button, .rgl-no-drag"
+            resizeHandles={['s', 'e', 'se']}
+            onLayoutChange={handleLayoutChange}
+            useCSSTransforms
+          >
+            {cards.map((card) => (
+              <div key={card.id}>
+                <ChartCard card={card} removable={cards.length > 1} />
+              </div>
+            ))}
+          </ResponsiveGridLayout>
 
           <button
             onClick={addCard}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-outline-variant/50 bg-card text-[0.78rem] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary-fixed/30 hover:text-primary"
+            className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-outline-variant/50 bg-card text-[0.78rem] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary-fixed/30 hover:text-primary"
           >
             <Plus className="h-4 w-4" />
             Add Comparison Chart

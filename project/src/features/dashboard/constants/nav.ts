@@ -1,6 +1,5 @@
 import {
   LayoutDashboard,
-  MessagesSquare,
   Workflow,
   Target,
   FilePlus2,
@@ -31,11 +30,12 @@ export interface SidebarItemDef {
   group: 'kpi-index' | 'live-analysis' | 'forecast';
 }
 
+// AI Chat 은 상단 탭에서 제외 — 우측 하단 floating 버튼/모달로 진입.
+// /aichat URL 직접 접근은 유지되며, MainTab 타입과 MAIN_TAB_LABELS 에는 'aichat' 보존.
 export const MAIN_TABS: MainTabDef[] = [
   { id: 'dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
   { id: 'workspace',  label: 'Workspace',  icon: Workflow },
   { id: 'strategy',   label: 'Strategy',   icon: Target },
-  { id: 'aichat',     label: 'AI Chat',    icon: MessagesSquare },
 ];
 
 export const SIDEBAR_ITEMS: SidebarItemDef[] = [

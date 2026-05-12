@@ -54,13 +54,13 @@ export function ChartCard({ card, removable }: ChartCardProps) {
     <div
       ref={setNodeRef}
       className={cn(
-        'rounded-2xl transition-shadow',
+        'h-full rounded-2xl transition-shadow',
         isOver && 'ring-2 ring-primary ring-offset-2 ring-offset-background'
       )}
     >
-      <SectionCard className="overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-outline-variant/20 px-5 py-3">
+      <SectionCard className="flex h-full flex-col overflow-hidden">
+        {/* Header (drag handle) */}
+        <div className="rgl-card-handle flex shrink-0 cursor-move items-center justify-between border-b border-outline-variant/20 px-5 py-3 select-none">
           <div className="flex items-center gap-2">
             <h3 className="font-headline text-sm font-semibold tracking-tight text-foreground">
               Workload Chart
@@ -137,8 +137,8 @@ export function ChartCard({ card, removable }: ChartCardProps) {
           <KpiBlock label="Peak Volume"  value={`${kpis.peakVolume.toLocaleString()}h`} />
         </div>
 
-        {/* Chart */}
-        <div className="px-2 pb-3 pt-4">
+        {/* Chart — fills remaining card height */}
+        <div className="min-h-0 flex-1 px-2 pb-3 pt-4">
           <WorkloadChart
             config={card}
             onBrushChange={(range) => setBrushRange(card.id, range)}
