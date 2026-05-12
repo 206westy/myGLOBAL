@@ -19,7 +19,7 @@ myGLOBAL 프로젝트의 현재 기술 스택과 채택 이유를 정리한 문�
 | 5 | ORM / Query Builder | ⚠ | `@supabase/supabase-js` query builder 만. Prisma/Drizzle/Kysely 미도입 |
 | 6 | Auth | ✗ | `supabase.auth` 호출 코드 0건 — 인증 미구현 |
 | 7 | AI / LLM | ✓ | @anthropic-ai/sdk, openai (provider 추상화: `src/lib/llm/client.ts`) |
-| 8 | UI 컴포넌트 | ✓ | shadcn/ui (Radix 14종), lucide-react, Tiptap, @dnd-kit |
+| 8 | UI 컴포넌트 | ✓ | shadcn/ui (Radix 14종), lucide-react, Tiptap, @dnd-kit, react-grid-layout |
 | 9 | Styling | ✓ | Tailwind 4, framer-motion, tw-animate-css, CVA, `cn()` |
 | 10 | Edge / Hosting | ✗ | `.vercel` / `vercel.json` 없음 — 배포 파이프라인 미설정 |
 | 11 | Cache / Queue | ✗ | Redis / BullMQ 없음 (TanStack Query 의 클라이언트 캐시만 존재) |
@@ -142,6 +142,7 @@ myGLOBAL 프로젝트의 현재 기술 스택과 채택 이유를 정리한 문�
 | 기술 | 용도 | 채택 이유 |
 |---|---|---|
 | **@dnd-kit/core + @dnd-kit/sortable** | DnD 상호작용 | Workload Dashboard 의 인덱스 팔레트 → 차트 카드 드래그. accessible, mobile 친화적. react-dnd 대비 React 19 호환성·번들 크기 우위. |
+| **react-grid-layout** | 드래그 리사이즈 + 그리드 재배치 | Workload Dashboard 의 차트 카드 크기/위치 사용자 커스터마이징 (resize handle + reorder + responsive breakpoint). 카드별 `{x,y,w,h}` zustand 저장. dnd-kit 과 영역 분리: dnd-kit 은 인덱스 팔레트 → 차트 본문 드래그, react-grid-layout 은 카드 헤더 드래그·코너 리사이즈. |
 
 ---
 
@@ -186,3 +187,4 @@ myGLOBAL 프로젝트의 현재 기술 스택과 채택 이유를 정리한 문�
 
 - **2026-05-11**: 초안 작성. 현 시점 `package.json` + `CLAUDE.md` + `supabase/migrations/` 기준.
 - **2026-05-11**: §0 Stack Matrix (23 카테고리) 추가 — 사용 중 / 부분 / 미설정 명시.
+- **2026-05-12**: §9 Drag & Drop 에 react-grid-layout 추가 — Workload Dashboard 차트 카드 드래그 리사이즈/재배치용.

@@ -184,12 +184,26 @@ export function WorkloadChart({ config, onBrushChange }: WorkloadChartProps) {
       handlerRef.current?.(params as { batch?: { start: number; end: number }[]; start?: number; end?: number });
     });
 
+    let rafId = 0;
     const resizeObs = new ResizeObserver(() => {
-      if (!instance.isDisposed()) instance.resize();
+      // requestAnimationFrame 으로 한 프레임 미뤄서 react-grid-layout 의
+      // transform 중간 상태에서 setOption/resize 가 null DOM 에 접근하는
+      // race 를 회피.
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (instance.isDisposed()) return;
+        if (!el.isConnected) return;
+        try {
+          instance.resize();
+        } catch {
+          /* DOM 가 일시적으로 떼어진 상태 — 다음 프레임에 재시도됨 */
+        }
+      });
     });
     resizeObs.observe(el);
 
     return () => {
+      cancelAnimationFrame(rafId);
       resizeObs.disconnect();
       instanceRef.current = null;
       try {
@@ -202,7 +216,11 @@ export function WorkloadChart({ config, onBrushChange }: WorkloadChartProps) {
   useEffect(() => {
     const inst = instanceRef.current;
     if (!inst || inst.isDisposed()) return;
-    inst.setOption(option, true);
+    try {
+      inst.setOption(option, true);
+    } catch {
+      /* 리사이즈 도중 DOM 가 임시 detach 된 상태 — ResizeObserver 가 곧 다시 그림 */
+    }
   }, [option]);
 
   // Keep latest brush handler in a ref so the listener never goes stale
@@ -218,11 +236,11 @@ export function WorkloadChart({ config, onBrushChange }: WorkloadChartProps) {
   }, [onBrushChange, startPct, endPct]);
 
   return (
-    <div className="relative">
+    <div className="relative h-full">
       <div className="absolute right-4 top-2 z-10 rounded-full bg-surface-container-low px-2.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground">
         {granularity}
       </div>
-      <div ref={containerRef} style={{ height: 420, width: '100%' }} />
+      <div ref={containerRef} className="h-full min-h-[200px] w-full" />
     </div>
   );
 }

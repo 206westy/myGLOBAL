@@ -1,7 +1,13 @@
 'use client';
 
 import { create } from 'zustand';
-import { type ChartCardConfig, type DimensionKey, type FilterValue, type MetricKey } from '../lib/types';
+import {
+  type ChartCardConfig,
+  type ChartCardLayout,
+  type DimensionKey,
+  type FilterValue,
+  type MetricKey,
+} from '../lib/types';
 
 interface ChartCardsState {
   cards: ChartCardConfig[];
@@ -16,23 +22,38 @@ interface ChartCardsState {
   setFilterValues: (cardId: string, dimension: DimensionKey, values: string[]) => void;
 
   setBrushRange: (cardId: string, range: [number, number]) => void;
+
+  // 그리드 레이아웃 갱신 (react-grid-layout onLayoutChange 핸들러용)
+  setLayouts: (layouts: { id: string; layout: ChartCardLayout }[]) => void;
 }
 
 let idCounter = 1;
 const nextId = () => `card-${idCounter++}`;
 
-const defaultCard = (): ChartCardConfig => ({
-  id:         nextId(),
-  metrics:    ['workload', 'volume'],
-  filters:    [],
-  brushRange: [0, 100],
-});
+// 그리드: 12 cols, 카드 기본 가로 12 (full row), 세로 14 rows.
+const DEFAULT_W = 12;
+const DEFAULT_H = 14;
+
+const defaultCard = (existing: ChartCardConfig[] = []): ChartCardConfig => {
+  // 기존 카드들 아래에 쌓이도록 y 계산
+  const maxY = existing.reduce(
+    (acc, c) => Math.max(acc, c.layout.y + c.layout.h),
+    0,
+  );
+  return {
+    id:         nextId(),
+    metrics:    ['workload', 'volume'],
+    filters:    [],
+    brushRange: [0, 100],
+    layout:     { x: 0, y: maxY, w: DEFAULT_W, h: DEFAULT_H },
+  };
+};
 
 export const useChartCards = create<ChartCardsState>((set) => ({
   cards: [defaultCard()],
 
   addCard: () =>
-    set((s) => ({ cards: [...s.cards, defaultCard()] })),
+    set((s) => ({ cards: [...s.cards, defaultCard(s.cards)] })),
 
   removeCard: (id) =>
     set((s) => ({ cards: s.cards.filter((c) => c.id !== id) })),
@@ -83,4 +104,15 @@ export const useChartCards = create<ChartCardsState>((set) => ({
     set((s) => ({
       cards: s.cards.map((c) => (c.id === cardId ? { ...c, brushRange: range } : c)),
     })),
+
+  setLayouts: (layouts) =>
+    set((s) => {
+      const map = new Map(layouts.map((l) => [l.id, l.layout]));
+      return {
+        cards: s.cards.map((c) => {
+          const next = map.get(c.id);
+          return next ? { ...c, layout: next } : c;
+        }),
+      };
+    }),
 }));

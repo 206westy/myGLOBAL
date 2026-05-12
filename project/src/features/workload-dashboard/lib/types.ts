@@ -23,11 +23,19 @@ export interface FilterValue {
   values: string[];
 }
 
+export interface ChartCardLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface ChartCardConfig {
   id: string;
   metrics: MetricKey[];
   filters: FilterValue[];
   brushRange: [number, number];
+  layout: ChartCardLayout;
 }
 
 export interface RawTaskRow {
