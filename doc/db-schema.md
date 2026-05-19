@@ -263,7 +263,7 @@ erDiagram
 
     branches {
         uuid id PK
-        text customer_line_code UK "608 rows"
+        text customer_line_code UK "608 rows · Phase 3 에서 제거 예정"
         text customer_line_name
         text office
         text country_code
@@ -309,6 +309,8 @@ erDiagram
         text action_priority
         text equip_no FK
         text model_code
+        text customer_line_code
+        uuid branch_id FK "→ branches.id (Phase 1)"
         text target_part_group FK
         text assigned_engineer FK
         text assigned_manager FK
@@ -418,6 +420,7 @@ erDiagram
         text year_month "272 rows"
         text model_code
         text customer_line_code
+        uuid branch_id FK "→ branches.id (Phase 1)"
         text part_group_code FK
         text status "enum"
         int call_count
@@ -469,6 +472,8 @@ erDiagram
     }
 
     screening_results ||--o{ lu_part_groups : part_group_code
+    screening_results ||--o{ branches : branch_id
+    cip_items ||--o{ branches : branch_id
     screening_hints }o--|| screening_results : screening_result_id
     so_descriptions }o--|| service_orders : order_no
     so_description_hints }o--|| service_orders : order_no
@@ -544,3 +549,10 @@ flowchart TD
     F10 --> T9
     UPSERT --> REFRESH
 ```
+
+## Recent migrations
+
+- **2026-05-11** `20260511000001_create_personnel_table.sql` — `personnel` 마스터 테이블 (id bigint identity, worker_id unique, 멀티모델 1~4) + `trg_personnel_updated` 트리거
+- **2026-05-19** `20260519000001_add_branch_id_phase1.sql` — `screening_results.branch_id`, `cip_items.branch_id` 추가 (uuid FK → branches.id, ON DELETE SET NULL) + 인덱스 + `customer_line_code` 기반 자동 채움 트리거
+- **2026-05-19** `20260519000002_branch_id_phase2.sql` — `v_action_queue` 뷰의 branches JOIN 을 `b.id = x.branch_id` 기반으로 교체
+- _(Phase 3 예정)_ `branches.customer_line_code` 컬럼 drop + admin Branch UI 정리
