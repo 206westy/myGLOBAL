@@ -239,24 +239,21 @@ erDiagram
     service_orders }o--|| equipment : "equip_no (logical)"
     service_tasks }o--|| service_orders : "order_no (logical)"
     part_usage }o--|| service_orders : "order_no (logical)"
-    service_tasks }o--|| employees : "worker_id (logical)"
+    service_tasks }o--|| personnel : "worker_id (logical)"
 
     %% ============================================================
-    %% NEW SAP TABLES
+    %% ADMIN-MANAGED MASTER TABLES
     %% ============================================================
-    employees {
-        uuid id PK
-        text worker_id UK "350 rows"
+    personnel {
+        bigint id PK
+        text worker_id UK "5 rows"
         text name
         text name_eng
-        text company_code
-        text company_name
         text level
-        date start_date
-        date end_date
-        text subsidiary
         text branch
         text country_code
+        text gfp_model
+        text mpi
         text job
         boolean is_active
     }
@@ -500,17 +497,15 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    subgraph SAP["SAP mySERVICE CSV (10 files)"]
+    subgraph SAP["SAP mySERVICE CSV (8 files)"]
         F1[ZCSR0010.csv]
         F2[ZCSR0070D_INSTALL.csv]
         F3[ZCSR0070D_MAINT.csv]
         F4[ZCSR0140D.csv]
         F5[ZCSR0100.csv]
         F6[ZCSR0150.csv]
-        F7[ZCSR0210.csv]
         F8[ZSDR0030D.csv]
         F9[ZSDR0040D.csv]
-        F10[branch.csv]
     end
 
     subgraph IMPORT["Import Pipeline"]
@@ -527,11 +522,14 @@ flowchart TD
         T3[service_tasks 236043]
         T4[part_usage 91097]
         T5[equipment_monthly_metrics 574050]
-        T6[employees 350]
         T7[sales_forecast_intl 554]
         T8[sales_forecast_domestic 459]
-        T9[branches 608]
         LU[22 Lookup Tables]
+    end
+
+    subgraph ADMIN["Admin UI (not SAP-imported)"]
+        AT1[branches 470]
+        AT2[personnel 5]
     end
 
     F1 --> PARSE --> LOOKUP --> LU
@@ -542,10 +540,8 @@ flowchart TD
     F4 --> T3
     F5 --> T4
     F6 --> T5
-    F7 --> T6
     F8 --> T7
     F9 --> T8
-    F10 --> T9
     UPSERT --> REFRESH
 ```
 
@@ -555,3 +551,4 @@ flowchart TD
 - **2026-05-19** `20260519000001_add_branch_id_phase1.sql` — `screening_results.branch_id`, `cip_items.branch_id` 추가 (uuid FK → branches.id, ON DELETE SET NULL) + 인덱스 + `customer_line_code` 기반 자동 채움 트리거
 - **2026-05-19** `20260519000002_branch_id_phase2.sql` — `v_action_queue` 뷰의 branches JOIN 을 `b.id = x.branch_id` 기반으로 교체
 - **2026-05-19** `20260519000003_branch_id_phase3.sql` — `branches.customer_line_code` 제거 + 자동 매칭 트리거/함수 폐기. SAP 임포트는 더 이상 branch_id 자동 채움 X — admin 사후 수동 매핑.
+- **2026-05-20** `20260520000001_drop_employees_table.sql` — `employees` 테이블 + `upsert_employees_batch(jsonb)` RPC 폐기. ZCSR0210 인원마스터 임포트는 더 이상 사용하지 않으며, 동일 도메인은 `personnel` 테이블 + `/admin/worker` UI 가 대체. 같은 PR 에서 `BRANCH` 임포트도 제거 (branches 는 `/admin/branch` UI 로 관리).

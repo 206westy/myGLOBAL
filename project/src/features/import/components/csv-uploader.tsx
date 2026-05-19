@@ -14,10 +14,8 @@ const PRESET_FILES = [
   { label: "ZCSR0140D.csv (태스크상세)", path: "Database/SAP/ZCSR0140D.csv" },
   { label: "ZCSR0100.csv (파트사용이력)", path: "Database/SAP/ZCSR0100.csv" },
   { label: "ZCSR0150.csv (월별가동이력)", path: "Database/SAP/ZCSR0150.csv" },
-  { label: "ZCSR0210.csv (인원마스터)", path: "Database/SAP/ZCSR0210.csv" },
   { label: "ZSDR0030D.csv (해외FCST)", path: "Database/SAP/ZSDR0030D.csv" },
   { label: "ZSDR0040D.csv (국내FCST)", path: "Database/SAP/ZSDR0040D.csv" },
-  { label: "branch.csv (브랜치)", path: "Database/SAP/branch.csv" },
 ]
 
 export function CsvUploader({ onFileReady, disabled }: CsvUploaderProps) {
