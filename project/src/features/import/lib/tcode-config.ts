@@ -542,38 +542,6 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
     },
   },
 
-  ZCSR0210: {
-    tcode: "ZCSR0210",
-    label: "ZCSR0210 \uC778\uC6D0\uB9C8\uC2A4\uD130",
-    description: "Employee Master - CS \uC778\uC6D0 \uC815\uBCF4",
-    targetTable: "employees",
-    rpcFunction: "upsert_employees_batch",
-    csvHeaderMap: {
-      "company_code": "company_code",
-      "company": "company_name",
-      "worker_id": "worker_id",
-      "name": "name",
-      "name_eng": "name_eng",
-      "name_alias": "name_alias",
-      "level": "level",
-      "start": "start_date",
-      "finish": "end_date",
-      "subsidiary": "subsidiary",
-      "branch": "branch",
-      "engineer": "is_engineer",
-      "gfp_model": "gfp_model",
-      "country_code": "country_code",
-      "remark": "remark",
-      "mpi": "mpi",
-      "job": "job",
-    },
-    transformations: {
-      start_date: "date",
-      end_date: "date",
-    },
-    lookupExtractions: [],
-  },
-
   ZSDR0030D: {
     tcode: "ZSDR0030D",
     label: "ZSDR0030D \uD574\uC678FCST",
@@ -663,21 +631,6 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
     lookupExtractions: [],
   },
 
-  BRANCH: {
-    tcode: "BRANCH",
-    label: "BRANCH \uBE0C\uB79C\uCE58",
-    description: "Branch Reference - \uACE0\uAC1D\uB77C\uC778/\uBE0C\uB79C\uCE58 \uCC38\uC870",
-    targetTable: "branches",
-    rpcFunction: "upsert_branches_batch",
-    csvHeaderMap: {
-      "customer_code": "customer_line_code",
-      "customer_line_name": "customer_line_name",
-      "office": "office",
-      "country": "country_code",
-    },
-    transformations: {},
-    lookupExtractions: [],
-  },
 }
 
 export function getTcodeConfig(tcode: TcodeKey): TcodeConfig {
@@ -691,8 +644,6 @@ export const TCODE_IMPORT_ORDER: TcodeKey[] = [
   "ZCSR0140D",
   "ZCSR0100",
   "ZCSR0150",
-  "ZCSR0210",
   "ZSDR0030D",
   "ZSDR0040D",
-  "BRANCH",
 ]

@@ -5,10 +5,8 @@ export type TcodeKey =
   | "ZCSR0140D"
   | "ZCSR0100"
   | "ZCSR0150"
-  | "ZCSR0210"
   | "ZSDR0030D"
   | "ZSDR0040D"
-  | "BRANCH"
 
 export type ImportPhase =
   | "parsing"
