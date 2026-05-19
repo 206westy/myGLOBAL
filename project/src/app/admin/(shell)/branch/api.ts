@@ -9,7 +9,7 @@ export async function fetchBranches(): Promise<Branch[]> {
   const { data, error } = await supabase
     .from(TABLE)
     .select('*')
-    .order('customer_line_code', { ascending: true });
+    .order('customer_line_name', { ascending: true });
   if (error) throw error;
   return (data ?? []) as Branch[];
 }

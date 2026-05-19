@@ -38,7 +38,6 @@ interface Props {
 }
 
 const EMPTY: BranchFormValues = {
-  customer_line_code: '',
   customer_line_name: '',
   office: '',
   country_code: '',
@@ -46,7 +45,6 @@ const EMPTY: BranchFormValues = {
 
 function toForm(b: Branch): BranchFormValues {
   return {
-    customer_line_code: b.customer_line_code ?? '',
     customer_line_name: b.customer_line_name ?? '',
     office: b.office ?? '',
     country_code: b.country_code ?? '',
@@ -95,30 +93,12 @@ export function BranchFormDialog({ open, onOpenChange, initial }: Props) {
         <DialogHeader>
           <DialogTitle>{isEdit ? '브랜치 수정' : '브랜치 추가'}</DialogTitle>
           <DialogDescription>
-            Customer line 매핑 데이터를 입력합니다. Code 와 Name 은 필수입니다.
+            Customer line 매핑 데이터를 입력합니다. Name 은 필수입니다.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={onSubmit} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="customer_line_code"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Customer Line Code *</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      value={field.value ?? ''}
-                      disabled={isEdit}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
             <FormField
               control={form.control}
               name="customer_line_name"

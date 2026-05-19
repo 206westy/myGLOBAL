@@ -263,7 +263,6 @@ erDiagram
 
     branches {
         uuid id PK
-        text customer_line_code UK "608 rows · Phase 3 에서 제거 예정"
         text customer_line_name
         text office
         text country_code
@@ -555,4 +554,4 @@ flowchart TD
 - **2026-05-11** `20260511000001_create_personnel_table.sql` — `personnel` 마스터 테이블 (id bigint identity, worker_id unique, 멀티모델 1~4) + `trg_personnel_updated` 트리거
 - **2026-05-19** `20260519000001_add_branch_id_phase1.sql` — `screening_results.branch_id`, `cip_items.branch_id` 추가 (uuid FK → branches.id, ON DELETE SET NULL) + 인덱스 + `customer_line_code` 기반 자동 채움 트리거
 - **2026-05-19** `20260519000002_branch_id_phase2.sql` — `v_action_queue` 뷰의 branches JOIN 을 `b.id = x.branch_id` 기반으로 교체
-- _(Phase 3 예정)_ `branches.customer_line_code` 컬럼 drop + admin Branch UI 정리
+- **2026-05-19** `20260519000003_branch_id_phase3.sql` — `branches.customer_line_code` 제거 + 자동 매칭 트리거/함수 폐기. SAP 임포트는 더 이상 branch_id 자동 채움 X — admin 사후 수동 매핑.
