@@ -37,7 +37,7 @@ export function BranchTable({ rows, onEdit }: Props) {
     return rows.filter((r) => {
       if (onlyUnmapped && r.office) return false;
       if (!q) return true;
-      return [r.customer_line_code, r.customer_line_name, r.office, r.country_code]
+      return [r.customer_line_name, r.office, r.country_code]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
@@ -73,7 +73,7 @@ export function BranchTable({ rows, onEdit }: Props) {
         <div className="relative min-w-[280px] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Code, Name, Branch, Country 로 검색"
+            placeholder="Name, Branch, Country 로 검색"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"
@@ -96,7 +96,6 @@ export function BranchTable({ rows, onEdit }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Customer Line Code</TableHead>
                 <TableHead>Customer Line Name</TableHead>
                 <TableHead>Branch</TableHead>
                 <TableHead>Country</TableHead>
@@ -106,14 +105,13 @@ export function BranchTable({ rows, onEdit }: Props) {
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={4} className="h-24 text-center text-sm text-muted-foreground">
                     {rows.length === 0 ? '등록된 브랜치가 없습니다.' : '결과 없음'}
                   </TableCell>
                 </TableRow>
               ) : (
                 paged.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs">{r.customer_line_code}</TableCell>
                     <TableCell className="font-medium">{r.customer_line_name}</TableCell>
                     <TableCell>
                       {r.office ?? (
@@ -139,7 +137,7 @@ export function BranchTable({ rows, onEdit }: Props) {
                           onClick={() => {
                             if (
                               confirm(
-                                `${r.customer_line_code} (${r.customer_line_name}) 을(를) 삭제하시겠습니까?\n\n주의: 대시보드 Branch 필터에서 이 매핑이 사라집니다.`,
+                                `${r.customer_line_name} 을(를) 삭제하시겠습니까?\n\n주의: 이 브랜치를 참조하던 인원/CIP 의 branch_id 가 null 로 설정됩니다.`,
                               )
                             ) {
                               del.mutate(r.id);

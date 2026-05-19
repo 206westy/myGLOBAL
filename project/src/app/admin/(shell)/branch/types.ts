@@ -1,6 +1,5 @@
 export interface Branch {
   id: string;
-  customer_line_code: string;
   customer_line_name: string;
   office: string | null;
   country_code: string | null;
