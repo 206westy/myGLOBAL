@@ -34,7 +34,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
     const q = query.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) =>
-      [r.worker_id, r.name, r.company, r.branch, r.country_code, r.subsidiary, r.job]
+      [r.worker_id, r.name, r.company, r.branch, r.country_code, r.subsidiary, r.division, r.job]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q)),
     );
@@ -85,6 +85,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                 <TableHead>회사</TableHead>
                 <TableHead>국가</TableHead>
                 <TableHead>부서</TableHead>
+                <TableHead>Division</TableHead>
                 <TableHead>브랜치</TableHead>
                 <TableHead>직무</TableHead>
                 <TableHead>입사일</TableHead>
@@ -99,7 +100,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={15} className="h-24 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={16} className="h-24 text-center text-sm text-muted-foreground">
                     {rows.length === 0 ? '등록된 인원이 없습니다.' : '검색 결과 없음'}
                   </TableCell>
                 </TableRow>
@@ -112,6 +113,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     <TableCell>{r.company ?? '-'}</TableCell>
                     <TableCell>{r.country_code ?? '-'}</TableCell>
                     <TableCell>{r.subsidiary ?? '-'}</TableCell>
+                    <TableCell>{r.division ?? '-'}</TableCell>
                     <TableCell>{r.branch ?? '-'}</TableCell>
                     <TableCell>{r.job ?? '-'}</TableCell>
                     <TableCell className="text-xs">{r.hire_date ?? '-'}</TableCell>

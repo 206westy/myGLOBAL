@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,12 +35,7 @@ import {
   formToInput,
   type PersonnelFormValues,
 } from './schema';
-import {
-  createPersonnel,
-  updatePersonnel,
-  fetchBranchCountryCodes,
-  fetchBranchOffices,
-} from './api';
+import { createPersonnel, updatePersonnel, fetchBranchOptions } from './api';
 import type { Personnel, PersonnelInput } from './types';
 
 interface Props {
@@ -59,6 +54,7 @@ const EMPTY: PersonnelFormValues = {
   quit_date: '',
   country_code: '',
   subsidiary: '',
+  division: '',
   branch: '',
   job: '',
   first_multi_model: '',
@@ -82,6 +78,7 @@ function toForm(p: Personnel): PersonnelFormValues {
     quit_date: p.quit_date ?? '',
     country_code: p.country_code ?? '',
     subsidiary: p.subsidiary ?? '',
+    division: p.division ?? '',
     branch: p.branch ?? '',
     job: p.job ?? '',
     first_multi_model: p.first_multi_model ?? '',
@@ -105,17 +102,27 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
     defaultValues: EMPTY,
   });
 
-  const { data: countryCodes = [] } = useQuery({
-    queryKey: ['branch-country-codes'],
-    queryFn: fetchBranchCountryCodes,
+  const { data: branchOptions = [] } = useQuery({
+    queryKey: ['branch-options'],
+    queryFn: fetchBranchOptions,
     staleTime: 5 * 60_000,
   });
 
-  const { data: branchOffices = [] } = useQuery({
-    queryKey: ['branch-offices'],
-    queryFn: fetchBranchOffices,
-    staleTime: 5 * 60_000,
-  });
+  // country_code 의 정렬된 고유 목록
+  const countryCodes = useMemo(() => {
+    const set = new Set(branchOptions.map((r) => r.country_code));
+    return Array.from(set).sort();
+  }, [branchOptions]);
+
+  // 현재 선택된 국가에 매핑된 office 목록 (관계형 필터링)
+  const selectedCountry = form.watch('country_code');
+  const branchOffices = useMemo(() => {
+    const matched = selectedCountry
+      ? branchOptions.filter((r) => r.country_code === selectedCountry)
+      : branchOptions;
+    const set = new Set(matched.map((r) => r.office));
+    return Array.from(set).sort();
+  }, [branchOptions, selectedCountry]);
 
   useEffect(() => {
     if (open) form.reset(initial ? toForm(initial) : EMPTY);
@@ -222,32 +229,8 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="subsidiary"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>부서</FormLabel>
-                    <Select
-                      value={field.value || '__none__'}
-                      onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="선택" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="__none__">선택 안함</SelectItem>
-                        <SelectItem value="PEE1 G">PEE1 G</SelectItem>
-                        <SelectItem value="PEE2 G">PEE2 G</SelectItem>
-                        <SelectItem value="PEE G">PEE G</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <TextField form={form} name="subsidiary" label="부서" />
+              <TextField form={form} name="division" label="Division" />
               <FormField
                 control={form.control}
                 name="branch"
@@ -296,7 +279,7 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="__none__">선택 안함</SelectItem>
-                        <SelectItem value="Customer Service">Customer Service</SelectItem>
+                        <SelectItem value="Field">Field</SelectItem>
                         <SelectItem value="Leader">Leader</SelectItem>
                         <SelectItem value="Office">Office</SelectItem>
                       </SelectContent>

@@ -43,30 +43,29 @@ export async function deletePersonnel(id: number): Promise<void> {
   if (error) throw error;
 }
 
-// branches 테이블에서 country_code 고유값 목록 (인원 폼 드롭다운용)
-export async function fetchBranchCountryCodes(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('branches')
-    .select('country_code')
-    .not('country_code', 'is', null);
-  if (error) throw error;
-  const set = new Set<string>();
-  for (const row of (data ?? []) as { country_code: string | null }[]) {
-    if (row.country_code) set.add(row.country_code);
-  }
-  return Array.from(set).sort();
+// branches 테이블에서 (country_code, office) 페어 — 인원 폼의
+// 국가 ↔ 브랜치 관계형 드롭다운 (국가 선택 시 그 국가의 브랜치만 표시) 용.
+export interface BranchOptionRow {
+  country_code: string;
+  office: string;
 }
 
-// branches 테이블에서 office(브랜치) 고유값 목록 (인원 폼 드롭다운용)
-export async function fetchBranchOffices(): Promise<string[]> {
+export async function fetchBranchOptions(): Promise<BranchOptionRow[]> {
   const { data, error } = await supabase
     .from('branches')
-    .select('office')
+    .select('country_code, office')
+    .not('country_code', 'is', null)
     .not('office', 'is', null);
   if (error) throw error;
-  const set = new Set<string>();
-  for (const row of (data ?? []) as { office: string | null }[]) {
-    if (row.office) set.add(row.office);
+  // 중복 제거 (country+office 조합 기준)
+  const seen = new Set<string>();
+  const result: BranchOptionRow[] = [];
+  for (const row of (data ?? []) as { country_code: string | null; office: string | null }[]) {
+    if (!row.country_code || !row.office) continue;
+    const key = `${row.country_code}|${row.office}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ country_code: row.country_code, office: row.office });
   }
-  return Array.from(set).sort();
+  return result;
 }
