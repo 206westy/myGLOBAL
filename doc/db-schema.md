@@ -250,14 +250,25 @@ erDiagram
         bigint id PK
         text worker_id UK "5 rows"
         text name
-        text name_eng
-        text level
-        text branch
+        smallint engineer_level
+        text company_code
+        text company
+        date hire_date
+        date quit_date
         text country_code
-        text gfp_model
-        text mpi
+        text subsidiary
+        text branch
         text job
-        boolean is_active
+        text first_multi_model
+        date first_multi_level_start
+        text second_multi_model
+        date second_multi_level_start
+        text third_multi_model
+        date third_multi_level_start
+        text fourth_multi_model
+        date fourth_multi_level_start
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     personnel_divisions {
