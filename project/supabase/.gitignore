@@ -2,6 +2,7 @@
 .branches
 .temp
 backups/
+snippets/
 
 # dotenvx
 .env.keys
