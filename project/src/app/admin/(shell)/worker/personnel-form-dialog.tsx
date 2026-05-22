@@ -29,13 +29,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { useToast } from '@/hooks/use-toast';
 import {
   personnelFormSchema,
   formToInput,
   type PersonnelFormValues,
 } from './schema';
-import { createPersonnel, updatePersonnel, fetchBranchOptions } from './api';
+import {
+  createPersonnel,
+  updatePersonnel,
+  fetchBranchOptions,
+  fetchBusinessTypes,
+} from './api';
 import type { Personnel, PersonnelInput } from './types';
 
 interface Props {
@@ -54,7 +60,7 @@ const EMPTY: PersonnelFormValues = {
   quit_date: '',
   country_code: '',
   subsidiary: '',
-  division: '',
+  divisions: [],
   branch: '',
   job: '',
   first_multi_model: '',
@@ -78,7 +84,7 @@ function toForm(p: Personnel): PersonnelFormValues {
     quit_date: p.quit_date ?? '',
     country_code: p.country_code ?? '',
     subsidiary: p.subsidiary ?? '',
-    division: p.division ?? '',
+    divisions: p.divisions ?? [],
     branch: p.branch ?? '',
     job: p.job ?? '',
     first_multi_model: p.first_multi_model ?? '',
@@ -105,6 +111,12 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
   const { data: branchOptions = [] } = useQuery({
     queryKey: ['branch-options'],
     queryFn: fetchBranchOptions,
+    staleTime: 5 * 60_000,
+  });
+
+  const { data: businessTypes = [] } = useQuery({
+    queryKey: ['lu_business_types'],
+    queryFn: fetchBusinessTypes,
     staleTime: 5 * 60_000,
   });
 
@@ -230,7 +242,28 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
                 )}
               />
               <TextField form={form} name="subsidiary" label="부서" />
-              <TextField form={form} name="division" label="Division" />
+              <FormField
+                control={form.control}
+                name="divisions"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Division</FormLabel>
+                    <FormControl>
+                      <MultiSelect
+                        options={businessTypes.map((b) => ({
+                          value: b.code,
+                          label: b.name ? `${b.code} — ${b.name}` : b.code,
+                        }))}
+                        value={field.value ?? []}
+                        onChange={field.onChange}
+                        placeholder="Division 선택 (복수 가능)"
+                        searchPlaceholder="코드/이름 검색..."
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="branch"

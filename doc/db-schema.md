@@ -260,6 +260,12 @@ erDiagram
         boolean is_active
     }
 
+    personnel_divisions {
+        bigint personnel_id PK,FK
+        text division_code PK,FK
+        timestamptz created_at
+    }
+
     branches {
         uuid id PK
         text customer_line_name
@@ -473,6 +479,8 @@ erDiagram
     screening_results ||--o{ branches : branch_id
     cip_items ||--o{ branches : branch_id
     branches ||--o{ lu_countries : country_code
+    personnel_divisions }o--|| personnel : personnel_id
+    personnel_divisions ||--o{ lu_business_types : division_code
     screening_hints }o--|| screening_results : screening_result_id
     so_descriptions }o--|| service_orders : order_no
     so_description_hints }o--|| service_orders : order_no
@@ -558,3 +566,4 @@ flowchart TD
 - **2026-05-21** `20260521000001_add_division_to_personnel.sql` — `personnel.division text` 추가 (idempotent). admin/worker 폼: 부서 자유 텍스트화 + division 컬럼 추가 + 국가↔브랜치 관계형 드롭다운.
 - **2026-05-21** `20260521000002_lu_models_business_type_fk.sql` — `lu_models.business_type_code text references lu_business_types(code)` 추가 (모델↔사업유형 1:1 정규화) + 인덱스. `equipment` 기반 백필. `upsert_lookup_models_batch` RPC 갱신 (business_type_code coalesce 보존). 임포트 ZCSR0010 / ZCSR0070D(_INSTALL) 의 lu_models 추출에 business_type_code extraColumn 추가.
 - **2026-05-22** `20260522000001_branches_country_code_fk.sql` — `branches.country_code` → `lu_countries(code)` FK 추가 (ON DELETE SET NULL, ON UPDATE CASCADE). 사전 정리(고아 country_code → NULL). admin/branch 폼의 country_code 자유 입력 → `lu_countries` 기반 Select 드롭다운으로 교체.
+- **2026-05-22** `20260522000010_personnel_divisions.sql` — `personnel_divisions(personnel_id bigint FK→personnel, division_code text FK→lu_business_types, PK 복합)` 신규. 기존 `personnel.division` 값을 lu_business_types 매칭 행만 백필 후 `personnel.division` 컬럼 DROP. admin/worker 폼: division 단일 Select → MultiSelect(Popover + Command + Checkbox) 로 복수 선택 가능. `src/components/ui/multi-select.tsx` 신규.
