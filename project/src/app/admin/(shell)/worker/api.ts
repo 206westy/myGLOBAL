@@ -69,3 +69,18 @@ export async function fetchBranchOptions(): Promise<BranchOptionRow[]> {
   }
   return result;
 }
+
+// lu_business_types 룩업 — 인원 폼의 Division Select 옵션 소스.
+export interface BusinessTypeOption {
+  code: string;
+  name: string;
+}
+
+export async function fetchBusinessTypes(): Promise<BusinessTypeOption[]> {
+  const { data, error } = await supabase
+    .from('lu_business_types')
+    .select('code, name')
+    .order('code', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as BusinessTypeOption[];
+}

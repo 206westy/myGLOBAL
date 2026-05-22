@@ -35,7 +35,12 @@ import {
   formToInput,
   type PersonnelFormValues,
 } from './schema';
-import { createPersonnel, updatePersonnel, fetchBranchOptions } from './api';
+import {
+  createPersonnel,
+  updatePersonnel,
+  fetchBranchOptions,
+  fetchBusinessTypes,
+} from './api';
 import type { Personnel, PersonnelInput } from './types';
 
 interface Props {
@@ -105,6 +110,12 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
   const { data: branchOptions = [] } = useQuery({
     queryKey: ['branch-options'],
     queryFn: fetchBranchOptions,
+    staleTime: 5 * 60_000,
+  });
+
+  const { data: businessTypes = [] } = useQuery({
+    queryKey: ['lu_business_types'],
+    queryFn: fetchBusinessTypes,
     staleTime: 5 * 60_000,
   });
 
@@ -230,7 +241,43 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
                 )}
               />
               <TextField form={form} name="subsidiary" label="부서" />
-              <TextField form={form} name="division" label="Division" />
+              <FormField
+                control={form.control}
+                name="division"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Division</FormLabel>
+                    <Select
+                      value={field.value || '__none__'}
+                      onValueChange={(v) =>
+                        field.onChange(v === '__none__' ? '' : v)
+                      }
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="__none__">선택 안함</SelectItem>
+                        {field.value &&
+                          !businessTypes.some((b) => b.code === field.value) && (
+                            <SelectItem value={field.value}>
+                              {field.value} (기존)
+                            </SelectItem>
+                          )}
+                        {businessTypes.map((b) => (
+                          <SelectItem key={b.code} value={b.code}>
+                            {b.code}
+                            {b.name ? ` — ${b.name}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="branch"
