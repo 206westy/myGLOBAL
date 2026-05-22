@@ -1,7 +1,3 @@
-# myATHENA3
-
-반도체 CS 엔지니어링 CIP 관리 플랫폼
-
 ## Tech Stack
 
 Next.js 15 · React 19 · TypeScript · Tailwind CSS · shadcn/ui · Supabase
