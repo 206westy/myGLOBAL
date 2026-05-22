@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -22,13 +22,20 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
   branchFormSchema,
   formToInput,
   type BranchFormValues,
 } from './schema';
-import { createBranch, updateBranch } from './api';
+import { createBranch, fetchCountries, updateBranch } from './api';
 import type { Branch, BranchInput } from './types';
 
 interface Props {
@@ -59,6 +66,12 @@ export function BranchFormDialog({ open, onOpenChange, initial }: Props) {
   const form = useForm<BranchFormValues>({
     resolver: zodResolver(branchFormSchema),
     defaultValues: EMPTY,
+  });
+
+  const { data: countries = [] } = useQuery({
+    queryKey: ['lu_countries'],
+    queryFn: fetchCountries,
+    staleTime: 5 * 60_000,
   });
 
   useEffect(() => {
@@ -137,9 +150,33 @@ export function BranchFormDialog({ open, onOpenChange, initial }: Props) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Country Code</FormLabel>
-                  <FormControl>
-                    <Input {...field} value={field.value ?? ''} />
-                  </FormControl>
+                  <Select
+                    value={field.value || '__none__'}
+                    onValueChange={(v) =>
+                      field.onChange(v === '__none__' ? '' : v)
+                    }
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="선택" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="__none__">선택 안함</SelectItem>
+                      {field.value &&
+                        !countries.some((c) => c.code === field.value) && (
+                          <SelectItem value={field.value}>
+                            {field.value} (기존)
+                          </SelectItem>
+                        )}
+                      {countries.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.code}
+                          {c.name_ko ? ` — ${c.name_ko}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
