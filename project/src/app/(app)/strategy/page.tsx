@@ -1,7 +1,7 @@
 'use client';
 
-import { StrategyPage } from '@/features/strategy/components/layout/strategy-page';
+import { PlaceholderPage } from '@/features/dashboard/components/placeholder/placeholder-page';
 
 export default function StrategyRoute() {
-  return <StrategyPage />;
+  return <PlaceholderPage name="전략" />;
 }

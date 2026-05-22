@@ -3,7 +3,7 @@
 ## 1. 레포 클론
 
 ```bash
-git clone https://github.com/206westy/myGLOBAL.git
+git clone https://github.com/myGLOBAL-PSK/myGLOBAL.git
 cd myGLOBAL
 ```
 
