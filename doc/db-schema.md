@@ -23,6 +23,7 @@ erDiagram
         text name
         text segment_code FK
         text platform_code FK
+        text business_type_code FK
     }
     lu_customers {
         text code PK
@@ -103,6 +104,7 @@ erDiagram
     %% Lookup hierarchy
     lu_models ||--o{ lu_segments : segment_code
     lu_models ||--o{ lu_platforms : platform_code
+    lu_models ||--o{ lu_business_types : business_type_code
     lu_customers ||--o{ lu_countries : country_code
     lu_customer_lines ||--o{ lu_customers : customer_code
 
@@ -262,7 +264,7 @@ erDiagram
         uuid id PK
         text customer_line_name
         text office
-        text country_code
+        text country_code FK
     }
 
     sales_forecast_intl {
@@ -470,6 +472,7 @@ erDiagram
     screening_results ||--o{ lu_part_groups : part_group_code
     screening_results ||--o{ branches : branch_id
     cip_items ||--o{ branches : branch_id
+    branches ||--o{ lu_countries : country_code
     screening_hints }o--|| screening_results : screening_result_id
     so_descriptions }o--|| service_orders : order_no
     so_description_hints }o--|| service_orders : order_no
@@ -552,3 +555,6 @@ flowchart TD
 - **2026-05-19** `20260519000002_branch_id_phase2.sql` — `v_action_queue` 뷰의 branches JOIN 을 `b.id = x.branch_id` 기반으로 교체
 - **2026-05-19** `20260519000003_branch_id_phase3.sql` — `branches.customer_line_code` 제거 + 자동 매칭 트리거/함수 폐기. SAP 임포트는 더 이상 branch_id 자동 채움 X — admin 사후 수동 매핑.
 - **2026-05-20** `20260520000001_drop_employees_table.sql` — `employees` 테이블 + `upsert_employees_batch(jsonb)` RPC 폐기. ZCSR0210 인원마스터 임포트는 더 이상 사용하지 않으며, 동일 도메인은 `personnel` 테이블 + `/admin/worker` UI 가 대체. 같은 PR 에서 `BRANCH` 임포트도 제거 (branches 는 `/admin/branch` UI 로 관리).
+- **2026-05-21** `20260521000001_add_division_to_personnel.sql` — `personnel.division text` 추가 (idempotent). admin/worker 폼: 부서 자유 텍스트화 + division 컬럼 추가 + 국가↔브랜치 관계형 드롭다운.
+- **2026-05-21** `20260521000002_lu_models_business_type_fk.sql` — `lu_models.business_type_code text references lu_business_types(code)` 추가 (모델↔사업유형 1:1 정규화) + 인덱스. `equipment` 기반 백필. `upsert_lookup_models_batch` RPC 갱신 (business_type_code coalesce 보존). 임포트 ZCSR0010 / ZCSR0070D(_INSTALL) 의 lu_models 추출에 business_type_code extraColumn 추가.
+- **2026-05-22** `20260522000001_branches_country_code_fk.sql` — `branches.country_code` → `lu_countries(code)` FK 추가 (ON DELETE SET NULL, ON UPDATE CASCADE). 사전 정리(고아 country_code → NULL). admin/branch 폼의 country_code 자유 입력 → `lu_countries` 기반 Select 드롭다운으로 교체.
