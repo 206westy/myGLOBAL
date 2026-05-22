@@ -1,4 +1,4 @@
-import { LayoutDashboard, Workflow, Target, MessagesSquare } from 'lucide-react';
+import { LayoutDashboard, Workflow, Target } from 'lucide-react';
 import { type LucideIcon } from 'lucide-react';
 
 export interface LandingCardData {
@@ -33,14 +33,6 @@ export const LANDING_CARDS: LandingCardData[] = [
     subtitle: 'CIP planning, kanban boards, and project timelines',
     badge: 'myATHENA',
     icon: Target,
-    href: '/dashboard?tab=strategy',
-  },
-  {
-    id: 'chat',
-    title: 'AI Chat',
-    subtitle: 'Ask about internal documents and data in natural language',
-    badge: 'myBOT',
-    icon: MessagesSquare,
-    href: '/chat',
+    href: '/strategy',
   },
 ];

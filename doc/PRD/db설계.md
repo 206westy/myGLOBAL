@@ -10,6 +10,25 @@
 -- + CIP 플랫폼 전용 테이블
 -- + Materialized Views (집계/이상감지용)
 -- ============================================================
+--
+-- ⚠️ 이 문서는 초기 설계 PRD 입니다. 현재 운영 스키마(추가 테이블·뷰·인덱스 포함)는
+-- `doc/db-schema.md` 의 ERD + Recent migrations 섹션을 참조하세요.
+--
+-- 본 PRD 이후 도입된 주요 테이블 (이 파일에는 정의 없음):
+--   - sales_forecast_intl / sales_forecast_domestic (ZSDR0030D / ZSDR0040D 임포트)
+--   - branches (브랜치 마스터, /admin/branch UI 로 CRUD)
+--   - personnel (인원 마스터, /admin/worker UI 로 CRUD)
+--   - screening_results / screening_hints (이상감지 결과)
+--   - so_descriptions / so_description_hints (오더 설명 보강)
+--
+-- Recent migrations (자세한 내용은 db-schema.md):
+--   - 2026-05-11 personnel 테이블 신설
+--   - 2026-05-19 screening_results / cip_items 에 branch_id (uuid FK → branches.id) 추가
+--   - 2026-05-19 v_action_queue 뷰의 branches JOIN 을 branch_id 기반으로 교체
+--   - 2026-05-19 branches.customer_line_code 컬럼 + 자동 매칭 트리거 폐기
+--   - 2026-05-20 employees 테이블 + upsert_employees_batch RPC 폐기 (personnel 로 대체)
+--   - 2026-05-20 SAP 임포트 라인업에서 ZCSR0210 (인원마스터) / BRANCH (브랜치) 제거
+-- ============================================================
 
 -- 확장 활성화
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

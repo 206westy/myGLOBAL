@@ -1,9 +1,7 @@
 import {
   LayoutDashboard,
-  MessagesSquare,
   Workflow,
   Target,
-  LayoutGrid,
   FilePlus2,
   Wrench,
   Settings2,
@@ -32,12 +30,12 @@ export interface SidebarItemDef {
   group: 'kpi-index' | 'live-analysis' | 'forecast';
 }
 
+// AI Chat 은 상단 탭에서 제외 — 우측 하단 floating 버튼/모달로 진입.
+// /aichat URL 직접 접근은 유지되며, MainTab 타입과 MAIN_TAB_LABELS 에는 'aichat' 보존.
 export const MAIN_TABS: MainTabDef[] = [
-  { id: 'dashboard', label: 'Dashboard',  icon: LayoutDashboard },
-  { id: 'ai-chat',   label: 'AI Chat',    icon: MessagesSquare },
-  { id: 'agents',    label: 'Agents',     icon: Workflow },
-  { id: 'strategy',  label: 'Strategy',   icon: Target },
-  { id: 'board',     label: 'Board',      icon: LayoutGrid },
+  { id: 'dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
+  { id: 'workspace',  label: 'Workspace',  icon: Workflow },
+  { id: 'strategy',   label: 'Strategy',   icon: Target },
 ];
 
 export const SIDEBAR_ITEMS: SidebarItemDef[] = [
@@ -59,11 +57,10 @@ export const SIDEBAR_FOOTER_ITEMS = [
 ];
 
 export const MAIN_TAB_LABELS: Record<MainTab, string> = {
-  'dashboard': 'Dashboard',
-  'ai-chat':   'AI Chat',
-  'agents':    'Agents',
-  'strategy':  'Strategy',
-  'board':     'Board',
+  'dashboard':  'Dashboard',
+  'workspace':  'Workspace',
+  'strategy':   'Strategy',
+  'aichat':     'AI Chat',
 };
 
 export const SIDEBAR_LABELS: Record<SidebarItem, string> = {

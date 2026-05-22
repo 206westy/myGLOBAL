@@ -26,7 +26,7 @@ const itemVariants = {
 export function LandingCardGrid() {
   return (
     <motion.div
-      className="grid w-full max-w-3xl grid-cols-2 gap-5"
+      className="grid w-full max-w-4xl grid-cols-1 gap-5 sm:grid-cols-3"
       variants={containerVariants}
       initial="hidden"
       animate="visible"
