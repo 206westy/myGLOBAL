@@ -34,7 +34,16 @@ export function PersonnelTable({ rows, onEdit }: Props) {
     const q = query.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) =>
-      [r.worker_id, r.name, r.company, r.branch, r.country_code, r.subsidiary, r.division, r.job]
+      [
+        r.worker_id,
+        r.name,
+        r.company,
+        r.branch,
+        r.country_code,
+        r.subsidiary,
+        r.divisions?.join(' '),
+        r.job,
+      ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q)),
     );
@@ -113,7 +122,22 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     <TableCell>{r.company ?? '-'}</TableCell>
                     <TableCell>{r.country_code ?? '-'}</TableCell>
                     <TableCell>{r.subsidiary ?? '-'}</TableCell>
-                    <TableCell>{r.division ?? '-'}</TableCell>
+                    <TableCell>
+                      {r.divisions && r.divisions.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {r.divisions.map((d) => (
+                            <span
+                              key={d}
+                              className="rounded bg-secondary px-1.5 py-0.5 text-xs"
+                            >
+                              {d}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        '-'
+                      )}
+                    </TableCell>
                     <TableCell>{r.branch ?? '-'}</TableCell>
                     <TableCell>{r.job ?? '-'}</TableCell>
                     <TableCell className="text-xs">{r.hire_date ?? '-'}</TableCell>

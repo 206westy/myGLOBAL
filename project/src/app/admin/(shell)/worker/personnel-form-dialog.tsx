@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { useToast } from '@/hooks/use-toast';
 import {
   personnelFormSchema,
@@ -59,7 +60,7 @@ const EMPTY: PersonnelFormValues = {
   quit_date: '',
   country_code: '',
   subsidiary: '',
-  division: '',
+  divisions: [],
   branch: '',
   job: '',
   first_multi_model: '',
@@ -83,7 +84,7 @@ function toForm(p: Personnel): PersonnelFormValues {
     quit_date: p.quit_date ?? '',
     country_code: p.country_code ?? '',
     subsidiary: p.subsidiary ?? '',
-    division: p.division ?? '',
+    divisions: p.divisions ?? [],
     branch: p.branch ?? '',
     job: p.job ?? '',
     first_multi_model: p.first_multi_model ?? '',
@@ -243,37 +244,22 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
               <TextField form={form} name="subsidiary" label="부서" />
               <FormField
                 control={form.control}
-                name="division"
+                name="divisions"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Division</FormLabel>
-                    <Select
-                      value={field.value || '__none__'}
-                      onValueChange={(v) =>
-                        field.onChange(v === '__none__' ? '' : v)
-                      }
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="선택" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="__none__">선택 안함</SelectItem>
-                        {field.value &&
-                          !businessTypes.some((b) => b.code === field.value) && (
-                            <SelectItem value={field.value}>
-                              {field.value} (기존)
-                            </SelectItem>
-                          )}
-                        {businessTypes.map((b) => (
-                          <SelectItem key={b.code} value={b.code}>
-                            {b.code}
-                            {b.name ? ` — ${b.name}` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <MultiSelect
+                        options={businessTypes.map((b) => ({
+                          value: b.code,
+                          label: b.name ? `${b.code} — ${b.name}` : b.code,
+                        }))}
+                        value={field.value ?? []}
+                        onChange={field.onChange}
+                        placeholder="Division 선택 (복수 가능)"
+                        searchPlaceholder="코드/이름 검색..."
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

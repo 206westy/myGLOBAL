@@ -9,7 +9,7 @@ export interface Personnel {
   quit_date: string | null;
   country_code: string | null;
   subsidiary: string | null;
-  division: string | null;
+  divisions: string[];
   branch: string | null;
   job: string | null;
   first_multi_model: string | null;
