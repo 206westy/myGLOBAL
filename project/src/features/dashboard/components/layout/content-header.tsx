@@ -148,8 +148,7 @@ export function ContentHeader() {
         </div>
       </div>
 
-      {/* Row 2: Sub-tabs + controls (context-aware).
-           Strategy moved sub-tabs into the page body (WorkflowHeaderBar) for the 6-tab workflow. */}
+      {/* Row 2: Sub-tabs + controls (Dashboard only). */}
       {activeMainTab === 'dashboard' ? <DashboardHeaderBar /> : null}
     </div>
   );
