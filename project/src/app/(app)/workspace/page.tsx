@@ -1,7 +1,7 @@
 'use client';
 
-import { OverviewPanel } from '@/features/myvoc/components/overview/overview-panel';
+import { AppHub } from '@/features/workspace/components/app-hub';
 
 export default function WorkspacePage() {
-  return <OverviewPanel />;
+  return <AppHub />;
 }

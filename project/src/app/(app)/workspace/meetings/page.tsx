@@ -1,7 +1,8 @@
 'use client';
 
-import { MeetingList } from '@/features/myvoc/components/meetings/meeting-list';
+import { redirect } from 'next/navigation';
 
-export default function WorkspaceMeetingsPage() {
-  return <MeetingList />;
+// /workspace/meetings → /workspace/myvoc/meetings 로 이동됨
+export default function WorkspaceMeetingsRedirectPage() {
+  redirect('/workspace/myvoc/meetings');
 }

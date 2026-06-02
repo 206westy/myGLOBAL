@@ -16,11 +16,11 @@ export interface VocNavItem {
 }
 
 export const VOC_NAV_ITEMS: VocNavItem[] = [
-  { href: '/workspace',              label: '개요',      icon: LayoutDashboard },
-  { href: '/workspace/meetings',     label: '미팅 목록', icon: CalendarDays },
-  { href: '/workspace/meetings/new', label: '미팅 등록', icon: PlusCircle },
-  { href: '/workspace/analytics',    label: '분석',      icon: BarChart2 },
-  { href: '/workspace/customers',    label: '고객사',    icon: Building2 },
+  { href: '/workspace/myvoc',              label: '개요',      icon: LayoutDashboard },
+  { href: '/workspace/myvoc/meetings',     label: '미팅 목록', icon: CalendarDays },
+  { href: '/workspace/myvoc/meetings/new', label: '미팅 등록', icon: PlusCircle },
+  { href: '/workspace/myvoc/analytics',    label: '분석',      icon: BarChart2 },
+  { href: '/workspace/myvoc/customers',    label: '고객사',    icon: Building2 },
 ];
 
 export function findVocNavItem(pathname: string): VocNavItem | undefined {
@@ -28,7 +28,7 @@ export function findVocNavItem(pathname: string): VocNavItem | undefined {
   return (
     VOC_NAV_ITEMS.find((item) => pathname === item.href) ??
     VOC_NAV_ITEMS.find(
-      (item) => item.href !== '/workspace' && pathname.startsWith(item.href),
+      (item) => item.href !== '/workspace/myvoc' && pathname.startsWith(item.href),
     )
   );
 }

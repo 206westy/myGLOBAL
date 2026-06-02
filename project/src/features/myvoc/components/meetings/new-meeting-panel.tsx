@@ -169,7 +169,7 @@ export function NewMeetingPanel() {
 
       qc.invalidateQueries({ queryKey: MEETINGS_KEY });
       toast({ title: '미팅이 등록되었습니다.' });
-      router.push('/workspace/meetings');
+      router.push('/workspace/myvoc/meetings');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : '저장 실패');
     } finally {

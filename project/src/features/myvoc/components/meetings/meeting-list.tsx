@@ -184,7 +184,7 @@ export function MeetingList() {
           <h1 className="font-headline text-2xl font-bold text-foreground">Meetings</h1>
           <p className="text-sm text-muted-foreground mt-0.5">고객 미팅 목록</p>
         </div>
-        <Button onClick={() => router.push('/workspace/meetings/new')}>미팅 등록</Button>
+        <Button onClick={() => router.push('/workspace/myvoc/meetings/new')}>미팅 등록</Button>
       </header>
 
       {/* 탭 */}

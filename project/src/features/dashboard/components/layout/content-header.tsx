@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { useDashboardStore } from '../../hooks/use-dashboard-store';
 import { MAIN_TABS, MAIN_TAB_LABELS, SIDEBAR_LABELS } from '../../constants/nav';
 import { type MainTab, type DetailTab } from '../../hooks/use-dashboard-store';
+import { WorkspaceNavPopover } from '@/features/workspace/components/workspace-nav-popover';
 
 const TAB_ROUTES: Record<MainTab, string> = {
   dashboard:  '/dashboard',
@@ -107,6 +108,18 @@ export function ContentHeader() {
           {MAIN_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMainTab === tab.id;
+
+            // Workspace 탭은 호버 드롭다운 컴포넌트로 교체
+            if (tab.id === 'workspace') {
+              return (
+                <WorkspaceNavPopover
+                  key={tab.id}
+                  tabIcon={Icon}
+                  tabLabel={tab.label}
+                />
+              );
+            }
+
             return (
               <Link
                 key={tab.id}

@@ -1,7 +1,8 @@
 'use client';
 
-import { AnalyticsPanel } from '@/features/myvoc/components/analytics/analytics-panel';
+import { redirect } from 'next/navigation';
 
-export default function WorkspaceAnalyticsPage() {
-  return <AnalyticsPanel />;
+// /workspace/analytics → /workspace/myvoc/analytics 로 이동됨
+export default function WorkspaceAnalyticsRedirectPage() {
+  redirect('/workspace/myvoc/analytics');
 }

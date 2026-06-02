@@ -111,7 +111,7 @@ export function OverviewPanel() {
           <p className="text-sm text-muted-foreground mt-0.5">고객 미팅 현황 — {format(new Date(), 'yyyy년 M월', { locale: ko })}</p>
         </div>
         <Link
-          href="/workspace/meetings"
+          href="/workspace/myvoc/meetings"
           className="text-sm text-primary hover:underline"
         >
           전체 미팅 보기 →

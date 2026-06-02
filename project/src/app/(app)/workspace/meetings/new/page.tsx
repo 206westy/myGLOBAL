@@ -1,7 +1,8 @@
 'use client';
 
-import { NewMeetingPanel } from '@/features/myvoc/components/meetings/new-meeting-panel';
+import { redirect } from 'next/navigation';
 
-export default function WorkspaceNewMeetingPage() {
-  return <NewMeetingPanel />;
+// /workspace/meetings/new → /workspace/myvoc/meetings/new 로 이동됨
+export default function WorkspaceNewMeetingRedirectPage() {
+  redirect('/workspace/myvoc/meetings/new');
 }

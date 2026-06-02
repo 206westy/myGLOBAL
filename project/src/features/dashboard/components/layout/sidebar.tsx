@@ -19,7 +19,7 @@ const KPI_GROUPS = [
 export function Sidebar() {
   const pathname = usePathname();
   const isDashboard = pathname.startsWith('/dashboard') || pathname === '/';
-  const isWorkspace = pathname.startsWith('/workspace');
+  const isWorkspace = pathname.startsWith('/workspace/myvoc');
   const {
     activeSidebarItem,
     setSidebarItem,
@@ -109,8 +109,8 @@ export function Sidebar() {
             {VOC_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive =
-                item.href === '/workspace'
-                  ? pathname === '/workspace'
+                item.href === '/workspace/myvoc'
+                  ? pathname === '/workspace/myvoc'
                   : pathname.startsWith(item.href);
               return (
                 <Link

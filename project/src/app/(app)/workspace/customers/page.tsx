@@ -1,7 +1,8 @@
 'use client';
 
-import { CustomersPanel } from '@/features/myvoc/components/customers/customers-panel';
+import { redirect } from 'next/navigation';
 
-export default function WorkspaceCustomersPage() {
-  return <CustomersPanel />;
+// /workspace/customers → /workspace/myvoc/customers 로 이동됨
+export default function WorkspaceCustomersRedirectPage() {
+  redirect('/workspace/myvoc/customers');
 }
