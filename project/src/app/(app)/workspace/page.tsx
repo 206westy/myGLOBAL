@@ -1,7 +1,7 @@
 'use client';
 
-import { PlaceholderPage } from '@/features/dashboard/components/placeholder/placeholder-page';
+import { OverviewPanel } from '@/features/myvoc/components/overview/overview-panel';
 
-export default function WorkspaceRoute() {
-  return <PlaceholderPage name="Workspace" />;
+export default function WorkspacePage() {
+  return <OverviewPanel />;
 }

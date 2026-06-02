@@ -1,0 +1,483 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { Suspense } from 'react';
+import { format } from 'date-fns';
+import { ko } from 'date-fns/locale';
+import { Paperclip, Download, ChevronDown, ChevronUp } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import { useMeetings, useDeleteMeeting, useUpdateMeeting } from '../../hooks/use-meetings';
+import {
+  filterMeetings,
+  aggSummary,
+  DEFAULT_FILTER,
+  type FilterState,
+} from '../../lib/filters';
+import {
+  isCompleted,
+  isUpcoming,
+  buildSeriesMap,
+  STATUS_CLASS,
+  STATUS_LABEL,
+} from '../../lib/status';
+import { MeetingFormDialog } from './meeting-form-dialog';
+import { MeetingResultDialog } from './meeting-result-dialog';
+import { MeetingDetailDialog } from './meeting-detail-dialog';
+import { updateMeeting } from '../../api';
+import { useQueryClient } from '@tanstack/react-query';
+import { MEETINGS_KEY } from '../../hooks/use-meetings';
+import type { VocMeeting } from '../../lib/types';
+
+function formatMonth(ym: string) {
+  try {
+    return format(new Date(ym + '-01'), 'yyyy년 M월', { locale: ko });
+  } catch {
+    return ym;
+  }
+}
+
+function groupByMonth(meetings: VocMeeting[]) {
+  const groups: { month: string; items: VocMeeting[] }[] = [];
+  for (const m of meetings) {
+    const key = m.meeting_date.slice(0, 7);
+    const last = groups[groups.length - 1];
+    if (last && last.month === key) last.items.push(m);
+    else groups.push({ month: key, items: [m] });
+  }
+  return groups;
+}
+
+// Excel 내보내기 (xlsx 동적 import)
+async function exportExcel(meetings: VocMeeting[]) {
+  const XLSX = await import('xlsx');
+  const rows = meetings.map((m) => ({
+    날짜:           m.meeting_date,
+    제목:           m.title,
+    상태:           m.status,
+    'Business Type': m.business_type_name ?? m.business_type_code ?? '',
+    미팅종류:       m.meeting_type ?? '',
+    고객사:         m.customer_name ?? m.customer_code ?? '',
+    라인:           m.customer_line_name ?? m.customer_line_code ?? '',
+    국가:           m.country_name ?? m.country_code ?? '',
+    담당자:         m.created_by ?? '',
+    고객담당자:     m.customer_contact ?? '',
+    장소:           m.location ?? '',
+    목적:           m.purpose ?? '',
+    메모:           m.memo ?? '',
+    결과:           m.result ?? '',
+    액션아이템:     m.action_items ?? '',
+    다음미팅일정:   m.next_meeting_date ?? '',
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '미팅 목록');
+  XLSX.writeFile(wb, `미팅_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export function MeetingList() {
+  const router = useRouter();
+  const { data: meetings = [], isLoading } = useMeetings();
+  const qc = useQueryClient();
+  const del = useDeleteMeeting();
+  const upd = useUpdateMeeting();
+
+  const [tab, setTab] = useState<'upcoming' | 'completed'>('upcoming');
+  const [filter] = useState<FilterState>(DEFAULT_FILTER);
+  const [keyword, setKeyword] = useState('');
+
+  const [selected, setSelected]   = useState<VocMeeting | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [showEdit, setShowEdit]     = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [resultMode, setResultMode] = useState<'create' | 'edit'>('create');
+  const [followUpSeed, setFollowUpSeed] = useState<Partial<VocMeeting> | null>(null);
+  const [showFollowUp, setShowFollowUp] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const base = useMemo(() => {
+    let r = filterMeetings(meetings, filter);
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      r = r.filter(
+        (m) =>
+          m.title.toLowerCase().includes(kw) ||
+          (m.purpose ?? '').toLowerCase().includes(kw) ||
+          (m.customer_name ?? '').toLowerCase().includes(kw) ||
+          (m.result ?? '').toLowerCase().includes(kw) ||
+          (m.created_by ?? '').toLowerCase().includes(kw),
+      );
+    }
+    return r;
+  }, [meetings, filter, keyword]);
+
+  const seriesMap = useMemo(() => buildSeriesMap(meetings), [meetings]);
+
+  const upcoming = useMemo(
+    () =>
+      base
+        .filter((m) => isUpcoming(m.status))
+        .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)),
+    [base],
+  );
+
+  const completed = useMemo(
+    () =>
+      base
+        .filter((m) => isCompleted(m.status))
+        .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)),
+    [base],
+  );
+
+  async function handleDelete(m: VocMeeting) {
+    if (!confirm(`"${m.title}" 미팅을 삭제할까요?`)) return;
+    del.mutate(m.id);
+    setShowDetail(false);
+  }
+
+  async function handleReopen(m: VocMeeting) {
+    if (!confirm(`"${m.title}" 미팅을 예정 상태로 재오픈할까요?`)) return;
+    upd.mutate({ id: m.id, input: { status: '예정' } });
+    setShowDetail(false);
+  }
+
+  async function startFollowUp(src: VocMeeting) {
+    const sid = src.series_id ?? crypto.randomUUID();
+    if (!src.series_id) {
+      await updateMeeting(src.id, { series_id: sid });
+      qc.invalidateQueries({ queryKey: MEETINGS_KEY });
+    }
+    setFollowUpSeed({
+      series_id:          sid,
+      customer_code:      src.customer_code,
+      customer_line_code: src.customer_line_code,
+      business_type_code: src.business_type_code,
+      customer_contact:   src.customer_contact,
+      title:              src.title,
+      meeting_type:       '후속 미팅',
+    });
+    setShowDetail(false);
+    setShowFollowUp(true);
+  }
+
+  const toggle = (id: string) =>
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-64 text-sm text-muted-foreground">로딩 중...</div>;
+  }
+
+  const currentList = tab === 'upcoming' ? upcoming : completed;
+
+  return (
+    <div className="space-y-6 p-6">
+      <header className="flex items-start justify-between">
+        <div>
+          <h1 className="font-headline text-2xl font-bold text-foreground">Meetings</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">고객 미팅 목록</p>
+        </div>
+        <Button onClick={() => router.push('/workspace/meetings/new')}>미팅 등록</Button>
+      </header>
+
+      {/* 탭 */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'upcoming' | 'completed')}>
+        <TabsList>
+          <TabsTrigger value="upcoming">예정 ({upcoming.length})</TabsTrigger>
+          <TabsTrigger value="completed">완료 ({completed.length})</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {/* 검색 + 내보내기 */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <Input
+          className="w-64"
+          placeholder="제목·고객사·결과·담당자 검색..."
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+        />
+        <span className="text-xs text-muted-foreground ml-auto">{currentList.length}건</span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => exportExcel(base)}
+        >
+          <Download className="mr-1.5 h-3.5 w-3.5" />
+          Excel 내보내기
+        </Button>
+      </div>
+
+      {/* 예정 탭 — 테이블 */}
+      {tab === 'upcoming' && (
+        <div className="rounded-xl border border-outline-variant/30 bg-card shadow-sm overflow-hidden">
+          {upcoming.length === 0 ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">예정된 미팅이 없습니다.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>날짜</TableHead>
+                    <TableHead>고객사</TableHead>
+                    <TableHead>제목</TableHead>
+                    <TableHead>BT</TableHead>
+                    <TableHead>미팅 종류</TableHead>
+                    <TableHead>담당자</TableHead>
+                    <TableHead>상태</TableHead>
+                    <TableHead>액션</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {groupByMonth(upcoming).map(({ month, items }) => (
+                    <>
+                      <TableRow key={month}>
+                        <TableCell
+                          colSpan={8}
+                          className="bg-muted/60 py-2.5 px-4 font-bold text-sm text-foreground"
+                        >
+                          {formatMonth(month)}
+                          <span className="ml-2 text-xs text-muted-foreground font-normal">{items.length}건</span>
+                        </TableCell>
+                      </TableRow>
+                      {items.map((m) => {
+                        const si = seriesMap.get(m.id);
+                        const hasAttach = !!m.attachments?.length;
+                        const expanded = expandedIds.has(m.id);
+                        return (
+                          <>
+                            <TableRow
+                              key={m.id}
+                              className="cursor-pointer hover:bg-surface-container-low"
+                            >
+                              <TableCell className="whitespace-nowrap text-muted-foreground">{m.meeting_date}</TableCell>
+                              <TableCell className="font-medium">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell>
+                                <button
+                                  className="text-left text-foreground hover:text-primary"
+                                  onClick={() => { setSelected(m); setShowDetail(true); }}
+                                >
+                                  {si && (
+                                    <span className="mr-1 rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
+                                      {si.seq}차
+                                    </span>
+                                  )}
+                                  {m.title}
+                                </button>
+                                {hasAttach && (
+                                  <button
+                                    className="ml-1.5 text-xs text-muted-foreground hover:text-primary"
+                                    onClick={() => toggle(m.id)}
+                                  >
+                                    <Paperclip className="inline h-3.5 w-3.5 mr-0.5" />
+                                    {m.attachments!.length}
+                                    {expanded ? <ChevronUp className="inline h-3 w-3" /> : <ChevronDown className="inline h-3 w-3" />}
+                                  </button>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">
+                                {m.business_type_name ?? m.business_type_code ?? '-'}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">{m.meeting_type ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground">{m.created_by ?? '-'}</TableCell>
+                              <TableCell>
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+                                    STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground',
+                                  )}
+                                >
+                                  {STATUS_LABEL[m.status] ?? m.status}
+                                </span>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => { setSelected(m); setShowEdit(true); }}
+                                  >
+                                    수정
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelected(m);
+                                      setResultMode('create');
+                                      setShowResult(true);
+                                    }}
+                                  >
+                                    결과 입력
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                            {expanded && hasAttach && (
+                              <TableRow key={`${m.id}-attach`} className="bg-surface-container-low/50">
+                                <TableCell colSpan={8} className="py-2 px-8">
+                                  <div className="flex flex-wrap gap-3">
+                                    {m.attachments!.map((a) => (
+                                      <a
+                                        key={a.id}
+                                        href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/voc-attachments/${a.file_path}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex items-center gap-1 text-xs text-primary hover:underline"
+                                      >
+                                        <Paperclip className="h-3 w-3" />
+                                        {a.file_name}
+                                      </a>
+                                    ))}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </>
+                        );
+                      })}
+                    </>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 완료 탭 — 카드 */}
+      {tab === 'completed' && (
+        completed.length === 0 ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">완료된 미팅이 없습니다.</div>
+        ) : (
+          <div className="space-y-6">
+            {groupByMonth(completed).map(({ month, items }) => (
+              <div key={month}>
+                <div className="rounded-lg bg-muted/60 px-4 py-2.5 mb-3 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-foreground whitespace-nowrap">{formatMonth(month)}</h3>
+                  <span className="text-xs text-muted-foreground">{items.length}건</span>
+                </div>
+                <div className="space-y-2">
+                  {items.map((m) => {
+                    const si = seriesMap.get(m.id);
+                    const hasResult = !!(m.result || m.action_items);
+                    return (
+                      <div
+                        key={m.id}
+                        className={cn(
+                          'rounded-xl bg-card border overflow-hidden',
+                          hasResult
+                            ? 'border-l-4 border-l-primary border-outline-variant/30'
+                            : 'border-outline-variant/30',
+                        )}
+                      >
+                        <div className="px-5 py-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <button
+                                  className="text-sm font-semibold text-foreground hover:text-primary text-left"
+                                  onClick={() => { setSelected(m); setShowDetail(true); }}
+                                >
+                                  {m.title}
+                                </button>
+                                {si && (
+                                  <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
+                                    {si.seq}차
+                                  </span>
+                                )}
+                                <span
+                                  className={cn(
+                                    'rounded-full px-2 py-0.5 text-xs font-medium',
+                                    STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground',
+                                  )}
+                                >
+                                  {STATUS_LABEL[m.status] ?? m.status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {m.meeting_date}
+                                {(m.customer_name ?? m.customer_code) && ` · ${m.customer_name ?? m.customer_code}`}
+                                {(m.business_type_name ?? m.business_type_code) && ` · ${m.business_type_name ?? m.business_type_code}`}
+                                {m.meeting_type && ` · ${m.meeting_type}`}
+                                {m.created_by && ` · ${m.created_by}`}
+                                {!!m.attachments?.length && ` · 📎${m.attachments.length}`}
+                              </p>
+                              {m.result && (
+                                <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{m.result}</p>
+                              )}
+                              {m.next_meeting_date && (
+                                <p className="text-xs text-primary mt-1 font-medium">
+                                  다음 미팅: {m.next_meeting_date}
+                                </p>
+                              )}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive shrink-0"
+                              onClick={() => handleDelete(m)}
+                            >
+                              삭제
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {/* 다이얼로그들 */}
+      <MeetingDetailDialog
+        open={showDetail}
+        onClose={() => setShowDetail(false)}
+        meeting={selected}
+        onEdit={() => { setShowDetail(false); setShowEdit(true); }}
+        onResult={() => {
+          const mode = selected && (selected.result || selected.action_items) ? 'edit' : 'create';
+          setResultMode(mode);
+          setShowDetail(false);
+          setShowResult(true);
+        }}
+        onReopen={() => selected && handleReopen(selected)}
+        onDelete={() => selected && handleDelete(selected)}
+        onFollowUp={() => selected && startFollowUp(selected)}
+        seriesMeetings={
+          selected?.series_id
+            ? meetings
+                .filter((m) => m.series_id === selected.series_id)
+                .sort((a, b) => a.meeting_date.localeCompare(b.meeting_date))
+            : []
+        }
+        onSelectMeeting={setSelected}
+      />
+      <MeetingFormDialog
+        open={showEdit}
+        onClose={() => setShowEdit(false)}
+        meeting={selected}
+      />
+      <MeetingResultDialog
+        open={showResult}
+        onClose={() => setShowResult(false)}
+        meeting={selected}
+        mode={resultMode}
+      />
+      <MeetingFormDialog
+        open={showFollowUp}
+        onClose={() => { setShowFollowUp(false); setFollowUpSeed(null); }}
+        seed={followUpSeed as any}
+      />
+    </div>
+  );
+}
