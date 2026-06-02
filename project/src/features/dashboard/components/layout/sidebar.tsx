@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useDashboardStore } from '../../hooks/use-dashboard-store';
 import { SIDEBAR_ITEMS } from '../../constants/nav';
 import { MyGlobalMark } from '../shared/my-global-mark';
+import { VOC_NAV_ITEMS } from '@/features/myvoc/constants/nav';
 
 const KPI_GROUPS = [
   { key: 'kpi-index',     label: 'Historical Analytics' },
@@ -18,6 +19,7 @@ const KPI_GROUPS = [
 export function Sidebar() {
   const pathname = usePathname();
   const isDashboard = pathname.startsWith('/dashboard') || pathname === '/';
+  const isWorkspace = pathname.startsWith('/workspace/myvoc');
   const {
     activeSidebarItem,
     setSidebarItem,
@@ -96,6 +98,41 @@ export function Sidebar() {
 
       {/* Scrollable nav section */}
       <nav className={cn('flex-1 space-y-1 overflow-y-auto py-3', collapsed ? 'px-1.5' : 'px-3')}>
+        {/* Workspace VOC sub-nav — only when Workspace is active */}
+        {isWorkspace && (
+          <div className={cn('mt-2 space-y-1 border-t border-outline-variant/20 pt-3')}>
+            {!collapsed && (
+              <p className="px-3 pb-1 pt-1 text-[0.63rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                VOC
+              </p>
+            )}
+            {VOC_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === '/workspace/myvoc'
+                  ? pathname === '/workspace/myvoc'
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    'flex h-9 w-full items-center rounded-lg transition-colors duration-150',
+                    collapsed ? 'justify-center px-0' : 'gap-2.5 px-3',
+                    isActive
+                      ? 'bg-primary-fixed text-on-primary-fixed-variant font-semibold'
+                      : 'text-muted-foreground hover:bg-surface-container-low hover:text-foreground',
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  {!collapsed && <span className="truncate text-[0.82rem]">{item.label}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
         {/* KPI sub-groups — only when Dashboard is active */}
         {isDashboard && (
           <div className={cn('mt-2 space-y-1 border-t border-outline-variant/20 pt-3')}>
