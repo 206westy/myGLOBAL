@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Select,
@@ -14,16 +14,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useBusinessTypes, useCustomers, useCustomerLines } from '../../hooks/use-lookups';
-import { createMeeting } from '../../api';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useEquipmentCountries,
+  useEquipmentBusinessTypes,
+  useEquipmentCustomers,
+  useEquipmentCustomerLines,
+} from '../../hooks/use-equipment-cascade';
+import { createMeeting, createAttachment } from '../../api';
 import { MEETINGS_KEY } from '../../hooks/use-meetings';
 import { MEETING_TYPES } from '../../constants/meeting-options';
 import { AttachmentField, type AttachmentFieldHandle } from './attachment-field';
-import { useQueryClient } from '@tanstack/react-query';
 import type { VocMeetingCreate } from '../../lib/types';
 import { ALLOWED_ACCEPT, validateFile, formatBytes, ATTACH_BUCKET } from '../../lib/attachments';
 import { supabase } from '@/lib/supabase/client';
-import { createAttachment } from '../../api';
 import { Upload, X, FileText } from 'lucide-react';
 
 function Field({
@@ -70,10 +74,6 @@ export function NewMeetingPanel() {
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const { data: businessTypes = [] } = useBusinessTypes();
-  const { data: allCustomers = [] } = useCustomers();
-  const { data: allLines = [] } = useCustomerLines();
-
   const [form, setForm] = useState<VocMeetingCreate>(BLANK);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -82,23 +82,35 @@ export function NewMeetingPanel() {
   const [fileError, setFileError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // ─── Equipment cascade 훅 ────────────────────────────────────────────
+  const { data: countries = [], isLoading: countriesLoading } = useEquipmentCountries();
+
+  const { data: businessTypes = [], isLoading: btLoading } =
+    useEquipmentBusinessTypes(form.country_code || null);
+
+  const { data: customers = [], isLoading: custLoading } =
+    useEquipmentCustomers(form.country_code || null, form.business_type_code || null);
+
+  const { data: customerLines = [], isLoading: lineLoading } =
+    useEquipmentCustomerLines(form.customer_code || null);
+
+  // ─── cascade 초기화 핸들러 ───────────────────────────────────────────
+  function handleCountryChange(v: string) {
+    setForm((f) => ({ ...f, country_code: v, business_type_code: '', customer_code: '', customer_line_code: '' }));
+  }
+
+  function handleBTChange(v: string) {
+    setForm((f) => ({ ...f, business_type_code: v, customer_code: '', customer_line_code: '' }));
+  }
+
+  function handleCustomerChange(v: string) {
+    setForm((f) => ({ ...f, customer_code: v, customer_line_code: '' }));
+  }
+
   const set = (k: keyof VocMeetingCreate, v: string | null) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  const customerOptions = useMemo(() => {
-    if (!form.business_type_code) return allCustomers;
-    const lineCodes = new Set(allLines.map((l) => l.customer_code));
-    return lineCodes.size > 0
-      ? allCustomers.filter((c) => lineCodes.has(c.code))
-      : allCustomers;
-  }, [form.business_type_code, allCustomers, allLines]);
-
-  const lineOptions = useMemo(
-    () => allLines.filter((l) => l.customer_code === form.customer_code),
-    [allLines, form.customer_code],
-  );
-
-  // 클립보드 이미지 붙여넣기
+  // ─── 클립보드 이미지 붙여넣기 ────────────────────────────────────────
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
       const tag = (document.activeElement?.tagName ?? '').toLowerCase();
@@ -115,7 +127,7 @@ export function NewMeetingPanel() {
     }
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleFiles(files: File[]) {
@@ -133,18 +145,15 @@ export function NewMeetingPanel() {
 
   async function submit() {
     const missing: string[] = [];
-    if (!form.business_type_code) missing.push('Business Type');
-    if (!form.meeting_date)       missing.push('미팅 날짜');
-    if (!form.title)              missing.push('미팅 제목');
-    if (!form.purpose)            missing.push('미팅 목적');
-    if (!form.meeting_type)       missing.push('미팅 종류');
-    if (!form.customer_code)      missing.push('고객사');
+    if (!form.country_code)        missing.push('국가');
+    if (!form.business_type_code)  missing.push('Business Type');
+    if (!form.customer_code)       missing.push('고객사');
+    if (!form.meeting_date)        missing.push('미팅 날짜');
+    if (!form.title)               missing.push('미팅 제목');
+    if (!form.purpose)             missing.push('미팅 목적');
+    if (!form.meeting_type)        missing.push('미팅 종류');
     if (missing.length) {
-      toast({
-        title: '필수 항목을 입력해주세요',
-        description: missing.join(', '),
-        variant: 'destructive',
-      });
+      toast({ title: '필수 항목을 입력해주세요', description: missing.join(', '), variant: 'destructive' });
       return;
     }
 
@@ -268,17 +277,43 @@ export function NewMeetingPanel() {
           <h3 className="text-sm font-semibold text-foreground">Meeting Information</h3>
 
           <div className="grid grid-cols-2 gap-4">
+
+            {/* 1. 국가 (cascade 최상위) */}
+            <Field label="국가" required>
+              <Select
+                value={form.country_code ?? ''}
+                onValueChange={handleCountryChange}
+                disabled={countriesLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={countriesLoading ? '로딩 중...' : '국가 선택'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {countries.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.name_ko ?? c.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            {/* 2. Business Type */}
             <Field label="Business Type" required>
               <Select
                 value={form.business_type_code ?? ''}
-                onValueChange={(v) => {
-                  set('business_type_code', v);
-                  set('customer_code', '');
-                  set('customer_line_code', '');
-                  set('country_code', '');
-                }}
+                onValueChange={handleBTChange}
+                disabled={!form.country_code || btLoading}
               >
-                <SelectTrigger><SelectValue placeholder="선택" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={
+                      !form.country_code ? '국가를 먼저 선택하세요'
+                      : btLoading ? '로딩 중...'
+                      : '선택'
+                    }
+                  />
+                </SelectTrigger>
                 <SelectContent>
                   {businessTypes.map((bt) => (
                     <SelectItem key={bt.code} value={bt.code}>{bt.name}</SelectItem>
@@ -287,6 +322,55 @@ export function NewMeetingPanel() {
               </Select>
             </Field>
 
+            {/* 3. 고객사 */}
+            <Field label="고객사" required>
+              <Select
+                value={form.customer_code ?? ''}
+                onValueChange={handleCustomerChange}
+                disabled={!form.business_type_code || custLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={
+                      !form.business_type_code ? 'Business Type을 먼저 선택하세요'
+                      : custLoading ? '로딩 중...'
+                      : '선택'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {customers.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            {/* 4. Customer Line */}
+            <Field label="Customer Line">
+              <Select
+                value={form.customer_line_code ?? ''}
+                onValueChange={(v) => set('customer_line_code', v)}
+                disabled={!form.customer_code || lineLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={
+                      !form.customer_code ? '고객사를 먼저 선택하세요'
+                      : lineLoading ? '로딩 중...'
+                      : '선택 (선택 사항)'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {customerLines.map((l) => (
+                    <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            {/* 미팅 날짜 */}
             <Field label="미팅 날짜" required>
               <Input
                 type="date"
@@ -295,76 +379,7 @@ export function NewMeetingPanel() {
               />
             </Field>
 
-            <Field label="고객사" required>
-              <Select
-                value={form.customer_code ?? ''}
-                onValueChange={(v) => {
-                  const cust = allCustomers.find((c) => c.code === v);
-                  set('customer_code', v);
-                  set('customer_line_code', '');
-                  if (cust?.country_code) set('country_code', cust.country_code);
-                }}
-                disabled={!form.business_type_code}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={form.business_type_code ? '선택' : 'BT를 먼저 선택하세요'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {customerOptions.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field label="Customer Line">
-              <Select
-                value={form.customer_line_code ?? ''}
-                onValueChange={(v) => set('customer_line_code', v)}
-                disabled={!form.customer_code}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={form.customer_code ? '선택 (선택 사항)' : '고객사를 먼저 선택하세요'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {lineOptions.map((l) => (
-                    <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            {form.country_code && (
-              <div className="col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">국가</span>
-                <span className="inline-flex items-center rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
-                  {form.country_code}
-                </span>
-                <span className="text-xs text-muted-foreground">(고객사로부터 자동 설정)</span>
-              </div>
-            )}
-
-            <div className="col-span-2">
-              <Field label="미팅 제목" required>
-                <Input
-                  value={form.title}
-                  onChange={(e) => set('title', e.target.value)}
-                  placeholder="미팅 제목을 입력하세요"
-                />
-              </Field>
-            </div>
-
-            <div className="col-span-2">
-              <Field label="미팅 목적" required>
-                <Textarea
-                  rows={3}
-                  value={form.purpose ?? ''}
-                  onChange={(e) => set('purpose', e.target.value)}
-                  placeholder="미팅 목적을 입력하세요"
-                />
-              </Field>
-            </div>
-
+            {/* 미팅 종류 */}
             <Field label="미팅 종류" required>
               <Select
                 value={form.meeting_type ?? ''}
@@ -379,6 +394,30 @@ export function NewMeetingPanel() {
               </Select>
             </Field>
 
+            {/* 미팅 제목 */}
+            <div className="col-span-2">
+              <Field label="미팅 제목" required>
+                <Input
+                  value={form.title}
+                  onChange={(e) => set('title', e.target.value)}
+                  placeholder="미팅 제목을 입력하세요"
+                />
+              </Field>
+            </div>
+
+            {/* 미팅 목적 */}
+            <div className="col-span-2">
+              <Field label="미팅 목적" required>
+                <Textarea
+                  rows={3}
+                  value={form.purpose ?? ''}
+                  onChange={(e) => set('purpose', e.target.value)}
+                  placeholder="미팅 목적을 입력하세요"
+                />
+              </Field>
+            </div>
+
+            {/* 장소 / 담당자 */}
             <Field label="장소">
               <Input
                 value={form.location ?? ''}
@@ -395,14 +434,18 @@ export function NewMeetingPanel() {
               />
             </Field>
 
-            <Field label="고객 담당자">
-              <Input
-                value={form.customer_contact ?? ''}
-                onChange={(e) => set('customer_contact', e.target.value)}
-                placeholder="고객사 담당자명"
-              />
-            </Field>
+            {/* 고객 담당자 */}
+            <div className="col-span-2">
+              <Field label="고객 담당자">
+                <Input
+                  value={form.customer_contact ?? ''}
+                  onChange={(e) => set('customer_contact', e.target.value)}
+                  placeholder="고객사 담당자명"
+                />
+              </Field>
+            </div>
 
+            {/* 메모 */}
             <div className="col-span-2">
               <Field label="메모">
                 <Textarea

@@ -186,3 +186,44 @@ export async function fetchCustomerLines(): Promise<LuCustomerLine[]> {
   if (error) throw error;
   return (data ?? []) as LuCustomerLine[];
 }
+
+// ─── Equipment 기반 cascade 룩업 (국가 → BT → 고객사 → 라인) ─────────
+
+export interface CountryOption {
+  code: string;
+  name_ko: string | null;
+}
+
+export async function fetchEquipmentCountries(): Promise<CountryOption[]> {
+  const { data, error } = await supabase.rpc('get_voc_countries');
+  if (error) throw error;
+  return (data ?? []) as CountryOption[];
+}
+
+export async function fetchEquipmentBusinessTypes(countryCode: string): Promise<BusinessType[]> {
+  const { data, error } = await supabase.rpc('get_voc_business_types', {
+    p_country_code: countryCode,
+  });
+  if (error) throw error;
+  return (data ?? []) as BusinessType[];
+}
+
+export async function fetchEquipmentCustomers(
+  countryCode: string,
+  btCode: string,
+): Promise<LuCustomer[]> {
+  const { data, error } = await supabase.rpc('get_voc_customers', {
+    p_country_code: countryCode,
+    p_business_type_code: btCode,
+  });
+  if (error) throw error;
+  return (data ?? []) as LuCustomer[];
+}
+
+export async function fetchEquipmentCustomerLines(customerCode: string): Promise<LuCustomerLine[]> {
+  const { data, error } = await supabase.rpc('get_voc_customer_lines', {
+    p_customer_code: customerCode,
+  });
+  if (error) throw error;
+  return (data ?? []) as LuCustomerLine[];
+}

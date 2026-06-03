@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -29,18 +29,23 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useCreateMeeting, useUpdateMeeting } from '../../hooks/use-meetings';
-import { useBusinessTypes, useCustomers, useCustomerLines } from '../../hooks/use-lookups';
+import {
+  useEquipmentCountries,
+  useEquipmentBusinessTypes,
+  useEquipmentCustomers,
+  useEquipmentCustomerLines,
+} from '../../hooks/use-equipment-cascade';
 import { AttachmentField, type AttachmentFieldHandle } from './attachment-field';
 import { MEETING_TYPES } from '../../constants/meeting-options';
 import type { VocMeeting, VocMeetingCreate, VocMeetingUpdate } from '../../lib/types';
 
 const schema = z.object({
-  title:              z.string().min(1, '미팅 제목을 입력하세요'),
-  meeting_date:       z.string().min(1, '날짜를 선택하세요'),
+  country_code:       z.string().min(1, '국가를 선택하세요'),
   business_type_code: z.string().min(1, 'Business Type을 선택하세요'),
   customer_code:      z.string().min(1, '고객사를 선택하세요'),
   customer_line_code: z.string().optional().nullable(),
-  country_code:       z.string().optional().nullable(),
+  title:              z.string().min(1, '미팅 제목을 입력하세요'),
+  meeting_date:       z.string().min(1, '날짜를 선택하세요'),
   meeting_type:       z.string().min(1, '미팅 종류를 선택하세요'),
   purpose:            z.string().min(1, '미팅 목적을 입력하세요'),
   location:           z.string().optional().nullable(),
@@ -65,68 +70,52 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   const create = useCreateMeeting();
   const update = useUpdateMeeting();
 
-  const { data: businessTypes = [] } = useBusinessTypes();
-  const { data: allCustomers = [] } = useCustomers();
-  const { data: allLines = [] } = useCustomerLines();
-
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      title: '',
-      meeting_date: '',
-      business_type_code: '',
-      customer_code: '',
-      customer_line_code: '',
-      country_code: '',
-      meeting_type: '',
-      purpose: '',
-      location: '',
-      created_by: '',
-      customer_contact: '',
-      memo: '',
+      country_code: '', business_type_code: '', customer_code: '',
+      customer_line_code: '', title: '', meeting_date: '',
+      meeting_type: '', purpose: '', location: '',
+      created_by: '', customer_contact: '', memo: '',
     },
   });
 
-  const watchBT    = form.watch('business_type_code');
-  const watchCust  = form.watch('customer_code');
+  const watchCountry = form.watch('country_code');
+  const watchBT      = form.watch('business_type_code');
+  const watchCust    = form.watch('customer_code');
 
-  // 고객사: 선택된 BT 기준
-  const customerOptions = useMemo(() => {
-    if (!watchBT) return allCustomers;
-    // lu_customer_lines 로 BT-고객사 관계를 역으로 찾음
-    const validCustomerCodes = new Set(
-      allLines
-        .filter((l) =>
-          businessTypes.some((bt) => bt.code === watchBT) ? true : false,
-        )
-        .map((l) => l.customer_code),
-    );
-    // BT와 연결된 라인이 있는 고객사만 (데이터가 없으면 전체 표시)
-    return validCustomerCodes.size > 0
-      ? allCustomers.filter((c) => validCustomerCodes.has(c.code))
-      : allCustomers;
-  }, [watchBT, allCustomers, allLines, businessTypes]);
+  // ─── Equipment cascade 훅 ────────────────────────────────────────────
+  const { data: countries = [], isLoading: countriesLoading } = useEquipmentCountries();
 
-  const lineOptions = useMemo(
-    () => allLines.filter((l) => l.customer_code === watchCust),
-    [allLines, watchCust],
-  );
+  const { data: businessTypes = [], isLoading: btLoading } =
+    useEquipmentBusinessTypes(watchCountry || null);
 
-  // 고객사 변경 → country_code 자동 채움
+  const { data: customers = [], isLoading: custLoading } =
+    useEquipmentCustomers(watchCountry || null, watchBT || null);
+
+  const { data: customerLines = [], isLoading: lineLoading } =
+    useEquipmentCustomerLines(watchCust || null);
+
+  // 국가 변경 → 하위 초기화
   useEffect(() => {
-    const cust = allCustomers.find((c) => c.code === watchCust);
-    if (cust?.country_code) form.setValue('country_code', cust.country_code);
+    form.setValue('business_type_code', '');
+    form.setValue('customer_code', '');
     form.setValue('customer_line_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchCust]);
+  }, [watchCountry]);
 
   // BT 변경 → 고객사/라인 초기화
   useEffect(() => {
     form.setValue('customer_code', '');
     form.setValue('customer_line_code', '');
-    form.setValue('country_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchBT]);
+
+  // 고객사 변경 → 라인 초기화
+  useEffect(() => {
+    form.setValue('customer_line_code', '');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchCust]);
 
   // 다이얼로그 열릴 때 초기값 세팅
   useEffect(() => {
@@ -134,12 +123,12 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
     setSavedId(null);
     if (meeting) {
       form.reset({
-        title:              meeting.title,
-        meeting_date:       meeting.meeting_date?.slice(0, 10) ?? '',
+        country_code:       meeting.country_code ?? '',
         business_type_code: meeting.business_type_code ?? '',
         customer_code:      meeting.customer_code ?? '',
         customer_line_code: meeting.customer_line_code ?? '',
-        country_code:       meeting.country_code ?? '',
+        title:              meeting.title,
+        meeting_date:       meeting.meeting_date?.slice(0, 10) ?? '',
         meeting_type:       meeting.meeting_type ?? '',
         purpose:            meeting.purpose ?? '',
         location:           meeting.location ?? '',
@@ -149,12 +138,12 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
       });
     } else if (seed) {
       form.reset({
-        title:              seed.title ?? '',
-        meeting_date:       seed.meeting_date ?? '',
+        country_code:       seed.country_code ?? '',
         business_type_code: seed.business_type_code ?? '',
         customer_code:      seed.customer_code ?? '',
         customer_line_code: seed.customer_line_code ?? '',
-        country_code:       seed.country_code ?? '',
+        title:              seed.title ?? '',
+        meeting_date:       seed.meeting_date ?? '',
         meeting_type:       seed.meeting_type ?? '',
         purpose:            '',
         location:           '',
@@ -193,16 +182,48 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              {/* Business Type */}
+              {/* 1. 국가 */}
+              <FormField
+                control={form.control}
+                name="country_code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>국가 *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={countriesLoading}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder={countriesLoading ? '로딩 중...' : '국가 선택'} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {countries.map((c) => (
+                          <SelectItem key={c.code} value={c.code}>{c.name_ko ?? c.code}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 2. Business Type */}
               <FormField
                 control={form.control}
                 name="business_type_code"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Business Type *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value ?? ''}
+                      disabled={!watchCountry || btLoading}
+                    >
                       <FormControl>
-                        <SelectTrigger><SelectValue placeholder="선택" /></SelectTrigger>
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={!watchCountry ? '국가를 먼저 선택하세요' : btLoading ? '로딩 중...' : '선택'}
+                          />
+                        </SelectTrigger>
                       </FormControl>
                       <SelectContent>
                         {businessTypes.map((bt) => (
@@ -215,7 +236,66 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                 )}
               />
 
-              {/* Date */}
+              {/* 3. 고객사 */}
+              <FormField
+                control={form.control}
+                name="customer_code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>고객사 *</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value ?? ''}
+                      disabled={!watchBT || custLoading}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={!watchBT ? 'BT를 먼저 선택하세요' : custLoading ? '로딩 중...' : '선택'}
+                          />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {customers.map((c) => (
+                          <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* 4. Customer Line */}
+              <FormField
+                control={form.control}
+                name="customer_line_code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Customer Line</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value ?? ''}
+                      disabled={!watchCust || lineLoading}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={!watchCust ? '고객사를 먼저 선택하세요' : lineLoading ? '로딩 중...' : '선택 (선택 사항)'}
+                          />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {customerLines.map((l) => (
+                          <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+
+              {/* 미팅 날짜 */}
               <FormField
                 control={form.control}
                 name="meeting_date"
@@ -229,80 +309,8 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                   </FormItem>
                 )}
               />
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              {/* Customer */}
-              <FormField
-                control={form.control}
-                name="customer_code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>고객사 *</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value ?? ''}
-                      disabled={!watchBT}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={watchBT ? '선택' : 'BT를 먼저 선택하세요'} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {customerOptions.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Customer Line */}
-              <FormField
-                control={form.control}
-                name="customer_line_code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Customer Line</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value ?? ''}
-                      disabled={!watchCust}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={watchCust ? '선택 (선택 사항)' : '고객사를 먼저 선택하세요'} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {lineOptions.map((l) => (
-                          <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* 미팅 제목 */}
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>미팅 제목 *</FormLabel>
-                  <FormControl><Input placeholder="미팅 제목" {...field} value={field.value ?? ''} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              {/* Meeting Type */}
+              {/* 미팅 종류 */}
               <FormField
                 control={form.control}
                 name="meeting_type"
@@ -323,44 +331,22 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                   </FormItem>
                 )}
               />
-
-              {/* Location */}
-              <FormField
-                control={form.control}
-                name="location"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>장소</FormLabel>
-                    <FormControl><Input placeholder="PSK 동탄" {...field} value={field.value ?? ''} /></FormControl>
-                  </FormItem>
-                )}
-              />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="created_by"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>담당자</FormLabel>
-                    <FormControl><Input placeholder="Kim" {...field} value={field.value ?? ''} /></FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="customer_contact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>고객 담당자</FormLabel>
-                    <FormControl><Input placeholder="고객사 담당자명" {...field} value={field.value ?? ''} /></FormControl>
-                  </FormItem>
-                )}
-              />
-            </div>
+            {/* 미팅 제목 */}
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>미팅 제목 *</FormLabel>
+                  <FormControl><Input placeholder="미팅 제목" {...field} value={field.value ?? ''} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-            {/* Purpose */}
+            {/* 미팅 목적 */}
             <FormField
               control={form.control}
               name="purpose"
@@ -375,7 +361,40 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
               )}
             />
 
-            {/* Memo */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>장소</FormLabel>
+                    <FormControl><Input placeholder="PSK 동탄" {...field} value={field.value ?? ''} /></FormControl>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="created_by"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>담당자</FormLabel>
+                    <FormControl><Input placeholder="Kim" {...field} value={field.value ?? ''} /></FormControl>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="customer_contact"
+                render={({ field }) => (
+                  <FormItem className="col-span-2">
+                    <FormLabel>고객 담당자</FormLabel>
+                    <FormControl><Input placeholder="고객사 담당자명" {...field} value={field.value ?? ''} /></FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* 메모 */}
             <FormField
               control={form.control}
               name="memo"
@@ -389,7 +408,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
               )}
             />
 
-            {/* Attachment */}
+            {/* 첨부 파일 */}
             <div className="border-t border-outline-variant/30 pt-4">
               <AttachmentField
                 ref={attachRef}
