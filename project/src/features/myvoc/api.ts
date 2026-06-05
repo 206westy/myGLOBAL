@@ -220,8 +220,14 @@ export async function fetchEquipmentCustomers(
   return (data ?? []) as LuCustomer[];
 }
 
-export async function fetchEquipmentCustomerLines(customerCode: string): Promise<LuCustomerLine[]> {
+export async function fetchEquipmentCustomerLines(
+  countryCode: string,
+  btCode: string,
+  customerCode: string,
+): Promise<LuCustomerLine[]> {
   const { data, error } = await supabase.rpc('get_voc_customer_lines', {
+    p_country_code: countryCode,
+    p_business_type_code: btCode,
     p_customer_code: customerCode,
   });
   if (error) throw error;

@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useMemo } from 'react';
 import {
   Table,
   TableBody,
@@ -11,7 +10,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useMeetings } from '../../hooks/use-meetings';
-import { useBusinessTypes } from '../../hooks/use-lookups';
+import { useVocFilterStore } from '../../hooks/use-voc-filter-store';
+import { filterMeetings, DEFAULT_FILTER } from '../../lib/filters';
+import { VocFilterBar } from '../shared/voc-filter-bar';
 import type { VocMeeting } from '../../lib/types';
 
 interface CustomerRow {
@@ -21,13 +22,9 @@ interface CustomerRow {
   count: number;
 }
 
-function buildCustomerRows(meetings: VocMeeting[], btCode: string): CustomerRow[] {
-  const filtered = btCode
-    ? meetings.filter((m) => m.business_type_code === btCode)
-    : meetings;
-
+function buildCustomerRows(meetings: VocMeeting[]): CustomerRow[] {
   const map: Record<string, { name: string; lines: Set<string>; count: number }> = {};
-  for (const m of filtered) {
+  for (const m of meetings) {
     const key = m.customer_code ?? m.customer_name ?? '미분류';
     if (!map[key]) {
       map[key] = {
@@ -54,22 +51,16 @@ function buildCustomerRows(meetings: VocMeeting[], btCode: string): CustomerRow[
 
 export function CustomersPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
-  const { data: businessTypes = [] } = useBusinessTypes();
+  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
 
-  const [activeBT, setActiveBT] = useState<string>('');
-
-  // 탭: 전체 + 각 BT
-  const tabs = useMemo(
-    () => [
-      { code: '', name: '전체' },
-      ...businessTypes.map((bt) => ({ code: bt.code, name: bt.name })),
-    ],
-    [businessTypes],
+  const filter = useMemo(
+    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
+    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
   );
 
   const rows = useMemo(
-    () => buildCustomerRows(meetings, activeBT),
-    [meetings, activeBT],
+    () => buildCustomerRows(filterMeetings(meetings, filter)),
+    [meetings, filter],
   );
 
   if (isLoading) {
@@ -87,20 +78,8 @@ export function CustomersPanel() {
         <p className="text-sm text-muted-foreground mt-0.5">고객사별 미팅 현황</p>
       </header>
 
-      {/* BT 탭 */}
-      {businessTypes.length > 0 && (
-        <Tabs value={activeBT} onValueChange={setActiveBT}>
-          <TabsList className="flex-wrap h-auto gap-1 p-1">
-            {tabs.map((t) => (
-              <TabsTrigger key={t.code} value={t.code} className="text-xs">
-                {t.name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      )}
+      <VocFilterBar meetings={meetings} />
 
-      {/* 고객사 테이블 */}
       <div className="rounded-xl border border-outline-variant/30 bg-card shadow-sm overflow-hidden">
         {rows.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">

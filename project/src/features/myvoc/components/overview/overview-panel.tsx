@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -14,7 +14,9 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { useMeetings } from '../../hooks/use-meetings';
-import { filterMeetings, aggSummary, DEFAULT_FILTER, type FilterState } from '../../lib/filters';
+import { filterMeetings, aggSummary, DEFAULT_FILTER } from '../../lib/filters';
+import { useVocFilterStore } from '../../hooks/use-voc-filter-store';
+import { VocFilterBar } from '../shared/voc-filter-bar';
 import { isUpcoming, buildSeriesMap, STATUS_CLASS, STATUS_LABEL } from '../../lib/status';
 import { StatCard } from './stat-card';
 import { VocCalendar } from './voc-calendar';
@@ -30,7 +32,11 @@ export function OverviewPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
   const qc = useQueryClient();
 
-  const [filter] = useState<FilterState>(DEFAULT_FILTER);
+  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const filter = useMemo(
+    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
+    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+  );
 
   const [detailM,  setDetailM]  = useState<VocMeeting | null>(null);
   const [resultM,  setResultM]  = useState<VocMeeting | null>(null);
@@ -118,6 +124,9 @@ export function OverviewPanel() {
         </Link>
       </header>
 
+      {/* 필터 */}
+      <VocFilterBar meetings={meetings} />
+
       {/* 통계 카드 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="이번 달 전체"  value={summary.total}                      />
@@ -167,9 +176,8 @@ export function OverviewPanel() {
                     });
                   };
                   return (
-                    <>
+                    <Fragment key={m.id}>
                       <TableRow
-                        key={m.id}
                         className="cursor-pointer hover:bg-surface-container-low"
                         onClick={() => setDetailM(m)}
                       >
@@ -231,7 +239,7 @@ export function OverviewPanel() {
                           </TableCell>
                         </TableRow>
                       )}
-                    </>
+                    </Fragment>
                   );
                 })}
               </TableBody>
@@ -242,7 +250,7 @@ export function OverviewPanel() {
 
       {/* 다중 미팅 날짜 선택 다이얼로그 */}
       <Dialog open={!!dayMeetings} onOpenChange={(v) => { if (!v) setDayMeetings(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>미팅 목록</DialogTitle>
           </DialogHeader>

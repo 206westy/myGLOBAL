@@ -94,7 +94,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
     useEquipmentCustomers(watchCountry || null, watchBT || null);
 
   const { data: customerLines = [], isLoading: lineLoading } =
-    useEquipmentCustomerLines(watchCust || null);
+    useEquipmentCustomerLines(watchCountry || null, watchBT || null, watchCust || null);
 
   // 국가 변경 → 하위 초기화
   useEffect(() => {
@@ -174,7 +174,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{meeting ? '미팅 수정' : '미팅 등록'}</DialogTitle>
         </DialogHeader>
@@ -274,7 +274,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                   <FormItem>
                     <FormLabel>Customer Line</FormLabel>
                     <Select
-                      onValueChange={field.onChange}
+                      onValueChange={(v) => field.onChange(v === '__none__' ? null : v)}
                       value={field.value ?? ''}
                       disabled={!watchCust || lineLoading}
                     >
@@ -286,6 +286,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
+                        <SelectItem value="__none__">선택 안함</SelectItem>
                         {customerLines.map((l) => (
                           <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
                         ))}

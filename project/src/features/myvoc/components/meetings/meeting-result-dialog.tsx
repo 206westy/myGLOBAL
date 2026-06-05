@@ -25,9 +25,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { useEffect, useRef, useMemo } from 'react';
-import { useCompleteMeeting } from '../../hooks/use-meetings';
+import { useCompleteMeeting, MEETINGS_KEY } from '../../hooks/use-meetings';
+import { useQueryClient } from '@tanstack/react-query';
 import { AttachmentField, type AttachmentFieldHandle } from './attachment-field';
 import { RESULT_STATUSES } from '../../constants/meeting-options';
+import { STATUS_LABEL } from '../../lib/status';
 import type { VocMeeting, MeetingStatus } from '../../lib/types';
 
 interface FormValues {
@@ -48,6 +50,7 @@ interface Props {
 export function MeetingResultDialog({ open, onClose, meeting, mode = 'create' }: Props) {
   const attachRef = useRef<AttachmentFieldHandle>(null);
   const complete = useCompleteMeeting();
+  const qc = useQueryClient();
 
   const form = useForm<FormValues>({
     defaultValues: {
@@ -74,10 +77,26 @@ export function MeetingResultDialog({ open, onClose, meeting, mode = 'create' }:
 
   async function onSubmit(values: FormValues) {
     if (!meeting) return;
-    await complete.mutateAsync({ id: meeting.id, result: values });
+    await complete.mutateAsync({
+      id: meeting.id,
+      result: {
+        ...values,
+        next_meeting_date: values.next_meeting_date || null,
+      },
+    });
     await attachRef.current?.flush(meeting.id);
+    // flush 후 재조회 — complete 직후 리패치가 첨부파일 저장보다 먼저 끝날 수 있어 재무효화
+    await qc.invalidateQueries({ queryKey: MEETINGS_KEY });
     onClose();
   }
+
+  const watchedStatus = form.watch('status');
+  const showNextDate = watchedStatus === 'Follow-up';
+
+  // 다음 미팅 일정 필드가 사라질 때 값 초기화
+  useEffect(() => {
+    if (!showNextDate) form.setValue('next_meeting_date', '');
+  }, [showNextDate]);
 
   const existingResult = useMemo(
     () => (meeting?.attachments ?? []).filter((a) => a.stage === 'result'),
@@ -86,7 +105,7 @@ export function MeetingResultDialog({ open, onClose, meeting, mode = 'create' }:
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {mode === 'create' ? '결과 입력' : '결과 수정'} — {meeting?.title}
@@ -108,7 +127,7 @@ export function MeetingResultDialog({ open, onClose, meeting, mode = 'create' }:
                     </FormControl>
                     <SelectContent>
                       {RESULT_STATUSES.map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                        <SelectItem key={s} value={s}>{STATUS_LABEL[s] ?? s}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -144,19 +163,21 @@ export function MeetingResultDialog({ open, onClose, meeting, mode = 'create' }:
               )}
             />
 
-            {/* 다음 미팅 일정 */}
-            <FormField
-              control={form.control}
-              name="next_meeting_date"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>다음 미팅 일정</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} value={field.value ?? ''} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+            {/* 다음 미팅 일정 — Completed / Follow-up / 완료 상태일 때만 표시 */}
+            {showNextDate && (
+              <FormField
+                control={form.control}
+                name="next_meeting_date"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>다음 미팅 일정</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} value={field.value ?? ''} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
 
             {/* 메모 */}
             <FormField

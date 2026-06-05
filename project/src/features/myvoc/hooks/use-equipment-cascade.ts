@@ -39,12 +39,16 @@ export function useEquipmentCustomers(countryCode: string | null, btCode: string
   });
 }
 
-/** 선택 고객사에 속한 Customer Line */
-export function useEquipmentCustomerLines(customerCode: string | null) {
+/** 선택 국가 + BT + 고객사에 속한 Customer Line */
+export function useEquipmentCustomerLines(
+  countryCode: string | null,
+  btCode: string | null,
+  customerCode: string | null,
+) {
   return useQuery({
-    queryKey: ['eq-cascade', 'lines', customerCode],
-    queryFn: () => fetchEquipmentCustomerLines(customerCode!),
-    enabled: !!customerCode,
+    queryKey: ['eq-cascade', 'lines', countryCode, btCode, customerCode],
+    queryFn: () => fetchEquipmentCustomerLines(countryCode!, btCode!, customerCode!),
+    enabled: !!countryCode && !!btCode && !!customerCode,
     staleTime: STALE_5M,
   });
 }

@@ -92,7 +92,11 @@ export function NewMeetingPanel() {
     useEquipmentCustomers(form.country_code || null, form.business_type_code || null);
 
   const { data: customerLines = [], isLoading: lineLoading } =
-    useEquipmentCustomerLines(form.customer_code || null);
+    useEquipmentCustomerLines(
+      form.country_code || null,
+      form.business_type_code || null,
+      form.customer_code || null,
+    );
 
   // ─── cascade 초기화 핸들러 ───────────────────────────────────────────
   function handleCountryChange(v: string) {
@@ -350,7 +354,7 @@ export function NewMeetingPanel() {
             <Field label="Customer Line">
               <Select
                 value={form.customer_line_code ?? ''}
-                onValueChange={(v) => set('customer_line_code', v)}
+                onValueChange={(v) => set('customer_line_code', v === '__none__' ? null : v)}
                 disabled={!form.customer_code || lineLoading}
               >
                 <SelectTrigger>
@@ -363,6 +367,7 @@ export function NewMeetingPanel() {
                   />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">선택 안함</SelectItem>
                   {customerLines.map((l) => (
                     <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
                   ))}

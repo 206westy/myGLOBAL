@@ -108,10 +108,11 @@ export function Sidebar() {
             )}
             {VOC_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive =
-                item.href === '/workspace/myvoc'
-                  ? pathname === '/workspace/myvoc'
-                  : pathname.startsWith(item.href);
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname === item.href ||
+                  (pathname.startsWith(item.href + '/') &&
+                    !VOC_NAV_ITEMS.some((o) => o.exact && pathname === o.href));
               return (
                 <Link
                   key={item.href}
