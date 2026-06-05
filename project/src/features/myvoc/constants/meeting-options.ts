@@ -22,4 +22,4 @@ export const ALL_STATUSES: MeetingStatus[] = [
   'Cancelled',
 ];
 
-export const RESULT_STATUSES: MeetingStatus[] = ['완료', 'Completed', 'Follow-up', 'Cancelled'];
+export const RESULT_STATUSES: MeetingStatus[] = ['완료', 'Follow-up', 'Cancelled'];

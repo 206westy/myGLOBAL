@@ -29,8 +29,9 @@ import {
   aggByMonthlyStatus,
   DEFAULT_FILTER,
   dateRangeOf,
-  type FilterState,
 } from '../../lib/filters';
+import { useVocFilterStore } from '../../hooks/use-voc-filter-store';
+import { VocFilterBar } from '../shared/voc-filter-bar';
 import { StatCard } from '../overview/stat-card';
 import type { VocMeeting } from '../../lib/types';
 
@@ -127,17 +128,17 @@ function EmptyState({ message = '데이터가 없습니다.' }: { message?: stri
 
 export function AnalyticsPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
-  const [filter] = useState<FilterState>(DEFAULT_FILTER);
+  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const filter = useMemo(
+    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
+    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+  );
   const [activeChart, setActiveChart] = useState<ChartKey>('bt');
   const [lineZoom, setLineZoom] = useState(48);
   const lineScrollRef = useRef<HTMLDivElement>(null);
   const panRef = useRef({ down: false, startX: 0, startScroll: 0 });
 
-  const base = useMemo(() => filterMeetings(meetings, filter), [meetings, filter]);
-  const data = useMemo(() => {
-    if (!filter.businessTypes?.length) return base;
-    return base.filter((m) => filter.businessTypes.includes(m.business_type_code ?? ''));
-  }, [base, filter.businessTypes]);
+  const data = useMemo(() => filterMeetings(meetings, filter), [meetings, filter]);
 
   const sum           = useMemo(() => aggSummary(data), [data]);
   const btStat        = useMemo(() => aggByBusinessType(data), [data]);
@@ -183,6 +184,9 @@ export function AnalyticsPanel() {
         <h1 className="font-headline text-2xl font-bold text-foreground">Analytics</h1>
         <p className="text-sm text-muted-foreground mt-0.5">미팅 데이터 분석</p>
       </header>
+
+      {/* 필터 */}
+      <VocFilterBar meetings={meetings} />
 
       {/* 요약 통계 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Fragment, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Suspense } from 'react';
 import { format } from 'date-fns';
@@ -16,8 +16,9 @@ import {
   filterMeetings,
   aggSummary,
   DEFAULT_FILTER,
-  type FilterState,
 } from '../../lib/filters';
+import { useVocFilterStore } from '../../hooks/use-voc-filter-store';
+import { VocFilterBar } from '../shared/voc-filter-bar';
 import {
   isCompleted,
   isUpcoming,
@@ -87,10 +88,21 @@ export function MeetingList() {
   const upd = useUpdateMeeting();
 
   const [tab, setTab] = useState<'upcoming' | 'completed'>('upcoming');
-  const [filter] = useState<FilterState>(DEFAULT_FILTER);
+  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const filter = useMemo(
+    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
+    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+  );
   const [keyword, setKeyword] = useState('');
 
   const [selected, setSelected]   = useState<VocMeeting | null>(null);
+
+  // meetings 갱신 시 열려있는 상세 다이얼로그의 데이터도 최신으로 동기화
+  useEffect(() => {
+    if (!selected) return;
+    const fresh = meetings.find((m) => m.id === selected.id);
+    if (fresh) setSelected(fresh);
+  }, [meetings]);
   const [showDetail, setShowDetail] = useState(false);
   const [showEdit, setShowEdit]     = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -187,6 +199,9 @@ export function MeetingList() {
         <Button onClick={() => router.push('/workspace/myvoc/meetings/new')}>미팅 등록</Button>
       </header>
 
+      {/* 필터 */}
+      <VocFilterBar meetings={meetings} />
+
       {/* 탭 */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'upcoming' | 'completed')}>
         <TabsList>
@@ -236,8 +251,8 @@ export function MeetingList() {
                 </TableHeader>
                 <TableBody>
                   {groupByMonth(upcoming).map(({ month, items }) => (
-                    <>
-                      <TableRow key={month}>
+                    <Fragment key={month}>
+                      <TableRow>
                         <TableCell
                           colSpan={8}
                           className="bg-muted/60 py-2.5 px-4 font-bold text-sm text-foreground"
@@ -251,9 +266,8 @@ export function MeetingList() {
                         const hasAttach = !!m.attachments?.length;
                         const expanded = expandedIds.has(m.id);
                         return (
-                          <>
+                          <Fragment key={m.id}>
                             <TableRow
-                              key={m.id}
                               className="cursor-pointer hover:bg-surface-container-low"
                             >
                               <TableCell className="whitespace-nowrap text-muted-foreground">{m.meeting_date}</TableCell>
@@ -339,10 +353,10 @@ export function MeetingList() {
                                 </TableCell>
                               </TableRow>
                             )}
-                          </>
+                          </Fragment>
                         );
                       })}
-                    </>
+                    </Fragment>
                   ))}
                 </TableBody>
               </Table>
