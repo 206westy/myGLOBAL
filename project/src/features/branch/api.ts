@@ -1,7 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase/client';
-import type { Branch, BranchInput } from './types';
+import type { Branch, BranchInput } from './lib/types';
 
 const TABLE = 'branches';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase/client';
-import type { Personnel, PersonnelInput } from './types';
+import type { Personnel, PersonnelInput } from './lib/types';
 
 const TABLE = 'personnel';
 const JOIN_TABLE = 'personnel_divisions';

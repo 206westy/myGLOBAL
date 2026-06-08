@@ -13,102 +13,53 @@ import type {
 } from './lib/types';
 import { ATTACH_BUCKET } from './lib/attachments';
 
-const TABLE = 'voc_meetings';
-const ATTACH_TABLE = 'voc_meeting_attachments';
+// tier 1 (FE 데이터 클라이언트): route handler(BFF)를 fetch 한다. DB 직접 호출 X.
+// 실제 쿼리는 features/myvoc/server/* (BE) 가 소유. 공개 함수 시그니처는 기존과 동일 유지.
 
-// ─── 미팅 조회 헬퍼: DB row → VocMeeting (이름 flatten) ──────────────
-
-type RawMeeting = {
-  id: string;
-  title: string;
-  meeting_date: string;
-  business_type_code: string | null;
-  customer_code: string | null;
-  customer_line_code: string | null;
-  country_code: string | null;
-  meeting_type: string | null;
-  location: string | null;
-  created_by: string | null;
-  customer_contact: string | null;
-  purpose: string | null;
-  result: string | null;
-  action_items: string | null;
-  memo: string | null;
-  next_meeting_date: string | null;
-  status: VocMeeting['status'];
-  series_id: string | null;
-  created_at: string;
-  updated_at: string;
-  business_type: { code: string; name: string } | null;
-  customer: { code: string; name: string; country_code: string | null } | null;
-  customer_line: { code: string; name: string } | null;
-  country: { code: string; name_ko: string | null } | null;
-  attachments: VocAttachment[];
-};
-
-function flattenMeeting(raw: RawMeeting): VocMeeting {
-  return {
-    ...raw,
-    business_type_name: raw.business_type?.name ?? null,
-    customer_name:      raw.customer?.name ?? null,
-    customer_line_name: raw.customer_line?.name ?? null,
-    country_name:       raw.country?.name_ko ?? null,
-    attachments:        raw.attachments ?? [],
-  };
+async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    let msg = `요청 실패 (${res.status})`;
+    try {
+      const body = (await res.json()) as { error?: string };
+      if (body?.error) msg = body.error;
+    } catch {
+      // 본문 파싱 실패 시 기본 메시지 유지
+    }
+    throw new Error(msg);
+  }
+  return res.json() as Promise<T>;
 }
 
-const SELECT_QUERY = `
-  *,
-  business_type:lu_business_types(code, name),
-  customer:lu_customers(code, name, country_code),
-  customer_line:lu_customer_lines(code, name),
-  country:lu_countries(code, name_ko),
-  attachments:voc_meeting_attachments(*)
-`;
+const JSON_HEADERS = { 'content-type': 'application/json' };
 
 // ─── 미팅 CRUD ────────────────────────────────────────────────────────
 
 export async function fetchMeetings(): Promise<VocMeeting[]> {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(SELECT_QUERY)
-    .order('meeting_date', { ascending: false });
-  if (error) throw error;
-  return ((data ?? []) as unknown as RawMeeting[]).map(flattenMeeting);
+  return jsonFetch<VocMeeting[]>('/api/myvoc/meetings');
 }
 
 export async function fetchMeeting(id: string): Promise<VocMeeting> {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(SELECT_QUERY)
-    .eq('id', id)
-    .single();
-  if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  return jsonFetch<VocMeeting>(`/api/myvoc/meetings/${id}`);
 }
 
 export async function createMeeting(input: VocMeetingCreate): Promise<VocMeeting> {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .insert(input)
-    .select(SELECT_QUERY)
-    .single();
-  if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  return jsonFetch<VocMeeting>('/api/myvoc/meetings', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(input),
+  });
 }
 
 export async function updateMeeting(
   id: string,
   input: VocMeetingUpdate,
 ): Promise<VocMeeting> {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .update(input)
-    .eq('id', id)
-    .select(SELECT_QUERY)
-    .single();
-  if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  return jsonFetch<VocMeeting>(`/api/myvoc/meetings/${id}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(input),
+  });
 }
 
 export async function completeMeeting(
@@ -120,15 +71,74 @@ export async function completeMeeting(
 }
 
 export async function deleteMeeting(id: string): Promise<void> {
-  const { error } = await supabase.from(TABLE).delete().eq('id', id);
-  if (error) throw error;
+  await jsonFetch<{ ok: true }>(`/api/myvoc/meetings/${id}`, { method: 'DELETE' });
+}
+
+// ─── 룩업 ─────────────────────────────────────────────────────────────
+
+export async function fetchBusinessTypes(): Promise<BusinessType[]> {
+  return jsonFetch<BusinessType[]>('/api/myvoc/lookups?kind=business_types');
+}
+
+export async function fetchCustomers(): Promise<LuCustomer[]> {
+  return jsonFetch<LuCustomer[]>('/api/myvoc/lookups?kind=customers');
+}
+
+export async function fetchCustomerLines(): Promise<LuCustomerLine[]> {
+  return jsonFetch<LuCustomerLine[]>('/api/myvoc/lookups?kind=customer_lines');
+}
+
+// ─── Equipment 기반 cascade 룩업 (국가 → BT → 고객사 → 라인) ─────────
+
+export interface CountryOption {
+  code: string;
+  name_ko: string | null;
+}
+
+export async function fetchEquipmentCountries(): Promise<CountryOption[]> {
+  return jsonFetch<CountryOption[]>('/api/myvoc/equipment?level=countries');
+}
+
+export async function fetchEquipmentBusinessTypes(
+  countryCode: string,
+): Promise<BusinessType[]> {
+  const q = new URLSearchParams({ level: 'business_types', country: countryCode });
+  return jsonFetch<BusinessType[]>(`/api/myvoc/equipment?${q}`);
+}
+
+export async function fetchEquipmentCustomers(
+  countryCode: string,
+  btCode: string,
+): Promise<LuCustomer[]> {
+  const q = new URLSearchParams({
+    level: 'customers',
+    country: countryCode,
+    bt: btCode,
+  });
+  return jsonFetch<LuCustomer[]>(`/api/myvoc/equipment?${q}`);
+}
+
+export async function fetchEquipmentCustomerLines(
+  countryCode: string,
+  btCode: string,
+  customerCode: string,
+): Promise<LuCustomerLine[]> {
+  const q = new URLSearchParams({
+    level: 'customer_lines',
+    country: countryCode,
+    bt: btCode,
+    customer: customerCode,
+  });
+  return jsonFetch<LuCustomerLine[]>(`/api/myvoc/equipment?${q}`);
 }
 
 // ─── 첨부 파일 ────────────────────────────────────────────────────────
+// NOTE: 첨부는 Supabase Storage 업로드를 동반하므로 이번 계층화 패스에서는
+// 보류(클라이언트 직접 유지). storage 어댑터 정리 시 server 계층으로 이관 예정.
 
 export async function fetchAttachments(meetingId: string): Promise<VocAttachment[]> {
   const { data, error } = await supabase
-    .from(ATTACH_TABLE)
+    .from('voc_meeting_attachments')
     .select('*')
     .eq('meeting_id', meetingId)
     .order('uploaded_at', { ascending: true });
@@ -141,7 +151,7 @@ export async function createAttachment(
   attach: Omit<VocAttachment, 'id' | 'meeting_id' | 'uploaded_at'>,
 ): Promise<VocAttachment> {
   const { data, error } = await supabase
-    .from(ATTACH_TABLE)
+    .from('voc_meeting_attachments')
     .insert({ ...attach, meeting_id: meetingId })
     .select()
     .single();
@@ -154,82 +164,9 @@ export async function deleteAttachment(
   filePath: string,
 ): Promise<void> {
   await supabase.storage.from(ATTACH_BUCKET).remove([filePath]);
-  const { error } = await supabase.from(ATTACH_TABLE).delete().eq('id', attachId);
+  const { error } = await supabase
+    .from('voc_meeting_attachments')
+    .delete()
+    .eq('id', attachId);
   if (error) throw error;
-}
-
-// ─── 룩업 ─────────────────────────────────────────────────────────────
-
-export async function fetchBusinessTypes(): Promise<BusinessType[]> {
-  const { data, error } = await supabase
-    .from('lu_business_types')
-    .select('code, name')
-    .order('code', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as BusinessType[];
-}
-
-export async function fetchCustomers(): Promise<LuCustomer[]> {
-  const { data, error } = await supabase
-    .from('lu_customers')
-    .select('code, name, country_code')
-    .order('name', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as LuCustomer[];
-}
-
-export async function fetchCustomerLines(): Promise<LuCustomerLine[]> {
-  const { data, error } = await supabase
-    .from('lu_customer_lines')
-    .select('code, name, customer_code')
-    .order('name', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as LuCustomerLine[];
-}
-
-// ─── Equipment 기반 cascade 룩업 (국가 → BT → 고객사 → 라인) ─────────
-
-export interface CountryOption {
-  code: string;
-  name_ko: string | null;
-}
-
-export async function fetchEquipmentCountries(): Promise<CountryOption[]> {
-  const { data, error } = await supabase.rpc('get_voc_countries');
-  if (error) throw error;
-  return (data ?? []) as CountryOption[];
-}
-
-export async function fetchEquipmentBusinessTypes(countryCode: string): Promise<BusinessType[]> {
-  const { data, error } = await supabase.rpc('get_voc_business_types', {
-    p_country_code: countryCode,
-  });
-  if (error) throw error;
-  return (data ?? []) as BusinessType[];
-}
-
-export async function fetchEquipmentCustomers(
-  countryCode: string,
-  btCode: string,
-): Promise<LuCustomer[]> {
-  const { data, error } = await supabase.rpc('get_voc_customers', {
-    p_country_code: countryCode,
-    p_business_type_code: btCode,
-  });
-  if (error) throw error;
-  return (data ?? []) as LuCustomer[];
-}
-
-export async function fetchEquipmentCustomerLines(
-  countryCode: string,
-  btCode: string,
-  customerCode: string,
-): Promise<LuCustomerLine[]> {
-  const { data, error } = await supabase.rpc('get_voc_customer_lines', {
-    p_country_code: countryCode,
-    p_business_type_code: btCode,
-    p_customer_code: customerCode,
-  });
-  if (error) throw error;
-  return (data ?? []) as LuCustomerLine[];
 }

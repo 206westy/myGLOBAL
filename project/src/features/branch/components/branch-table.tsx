@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { useToast } from '@/hooks/use-toast';
-import { deleteBranch } from './api';
-import type { Branch } from './types';
+import { deleteBranch } from '../api';
+import type { Branch } from '../lib/types';
 
 interface Props {
   rows: Branch[];
