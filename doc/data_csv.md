@@ -1,12 +1,56 @@
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\branch.csv --> ui에서 데이터 수정할 수 있게끔 해야함, 추가되는 브랜치 있어서.
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0010.csv --> 매월 전체 뽑아야함, 설비 전체 현황
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0070D_INSTALL.csv --> 셋업오더, 매월 전체 업데이트, PSK-PSKH 나눠서 뽑은뒤에 머지
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0070D_MAINT.csv --> 메인트오더, 과거 1개월 업데이트
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0100.csv --> 오더내 파트 정보, 과거 3개월 데이터로 업데이트
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0140D.csv --> 작업 이력(작업자이름), 최신 월 데이터 업데이트
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0150.csv --> 설비 운영정보, 매월 전체 업데이트
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZCSR0210.csv --> 인원 정보, ui에서 데이터 수정할 수 있게 해야함. 인력 CRUD
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZSDR0040D.csv --> 국내 FCST데이터(롤링), 매달업데이트
-C:\Users\224070\Desktop\myATHENA3\Database\SAP\ZSDR0030D.csv --> 해외 FCST데이터(연간), 매달업데이트(잘 안바뀜)
-+ part return
-+ GCB
+# 데이터 소스 (SAP CSV / 임포트) 레퍼런스
+
+myATHENA3 의 데이터 적재 소스 정리. SAP `mySERVICE` 에서 추출한 CSV 를 `/admin/import` 화면에서 업로드하면 `POST /api/import` 가 파싱·변환·업서트한다. 일부 마스터는 SAP 가 아닌 관리자 UI 로 직접 관리한다.
+
+- 코드 매핑(헤더 ↔ 컬럼)·룩업 추출 규칙: `project/src/features/import/lib/tcode-config.ts`
+- 임포트 실행 로직: `project/src/app/api/import/route.ts` (SSE, 청크 2,000행)
+- 스키마 전체: [`db-schema.md`](./db-schema.md)
+- 원본 CSV 위치(로컬): `C:\Users\224070\Desktop\myATHENA3\Database\SAP\`
+
+## SAP 임포트 대상 (8 T-code)
+
+임포트 순서(`TCODE_IMPORT_ORDER`)대로. **룩업이 먼저 채워져야** 코어 테이블 FK 가 맞으므로 순서 중요.
+
+| # | CSV 파일 | T-code key | 설명 | 대상 테이블 | 업데이트 주기 |
+|---|----------|-----------|------|-------------|---------------|
+| 1 | `ZCSR0010.csv` | `ZCSR0010` | 설비 마스터 — 설비 전체 현황 | `equipment` | 매월 **전체** 추출 |
+| 2 | `ZCSR0070D_INSTALL.csv` | `ZCSR0070D_INSTALL` | 셋업/설치 오더 | `service_orders` | 매월 **전체**. PSK·PSKH 따로 추출 후 머지 |
+| 3 | `ZCSR0070D_MAINT.csv` | `ZCSR0070D` | 정비(메인트) 오더 | `service_orders` | 과거 **1개월** |
+| 4 | `ZCSR0140D.csv` | `ZCSR0140D` | 작업 이력 — 태스크별 작업자 로그 | `service_tasks` | 최신 월 |
+| 5 | `ZCSR0100.csv` | `ZCSR0100` | 오더 내 파트 교체/사용 이력 | `part_usage` | 과거 **3개월** |
+| 6 | `ZCSR0150.csv` | `ZCSR0150` | 설비 월별 가동 정보 | `equipment_monthly_metrics` | 매월 **전체** |
+| 7 | `ZSDR0030D.csv` | `ZSDR0030D` | 해외 FCST (연간) | `sales_forecast_intl` | 매달(잘 안 바뀜) |
+| 8 | `ZSDR0040D.csv` | `ZSDR0040D` | 국내 FCST (롤링) | `sales_forecast_domestic` | 매달 |
+
+### 주의 포인트
+
+- **②③ 둘 다 `service_orders` 로 적재**된다. 셋업오더(`ZCSR0070D_INSTALL`)와 정비오더(`ZCSR0070D_MAINT`)는 CSV 헤더 구성이 달라 별도 T-code 설정을 쓰지만 같은 테이블·같은 `upsert_service_orders_batch` RPC 로 `order_no` 업서트된다.
+- **⑥ `ZCSR0150` 은 unpivot 임포트**다. CSV 의 월별 컬럼(`202401`, `202402`, … 6자리)을 행으로 펼쳐 `(sap_equip_no, year_month, division)` 단위로 적재한다.
+- **룩업 자동 추출**: ①②③④⑤ 임포트 시 CSV 안의 코드/이름 컬럼에서 `lu_*` 룩업(국가·고객·모델·사업유형·작업센터·코스트/액트/워런티/우선순위·결함/원인·자재그룹 등)을 추출해 함께 업서트한다. ⑥⑦⑧ 은 룩업 추출 없음.
+- 모든 임포트 끝에 머티리얼라이즈드 뷰(`mv_monthly_part_stats`, `mv_equipment_monthly_summary`)를 자동 refresh 하고 `import_logs` 에 결과를 남긴다.
+
+## 관리자 UI 로 관리 (SAP 임포트 아님)
+
+| 소스 | 대상 테이블 | 관리 화면 | 비고 |
+|------|-------------|-----------|------|
+| `branch.csv` (참고용) | `branches` | `/admin/branch` | 브랜치가 수시로 추가되므로 UI 에서 CRUD. `country_code` 는 `lu_countries` Select. |
+| `ZCSR0210.csv` (참고용) | `personnel` + `personnel_divisions` | `/admin/worker` | 인력 정보 UI CRUD. 부서(division)는 `lu_business_types` 다중 선택. (구) `employees` 임포트·`ZCSR0210` 자동 적재는 폐기됨. |
+
+## 지식베이스 (별도 임포트)
+
+| 소스 | 형식 | 대상 테이블 | 엔드포인트 |
+|------|------|-------------|-----------|
+| CCB 문서 | **JSONL** | `ccb_documents` | `/admin/ccb-import` → `POST /api/admin/import-ccb` (청크 200) |
+
+- `ccb_no` + `title` 필수. `upsert_ccb_documents_batch` 로 업서트.
+- 임베딩(`embedding vector(1024)`)은 임포트 시 NULL 로 두고, 이후 임베딩 배치(`/api/admin/embed-ccb`, `OPENAI_API_KEY` 필요)에서 채운 뒤 `search_ccb_by_embedding` 으로 유사도 검색.
+
+## 미도입 / 향후 소스 (TODO)
+
+| 항목 | 메모 |
+|------|------|
+| part return | 파트 반품 데이터 — 소스/스키마 미정 |
+| GCB | 미정 |
+
+> 위 두 항목은 원본 요구 메모에만 존재. 도입 시 T-code 설정(`tcode-config.ts`) + 대상 테이블/마이그레이션 추가 필요.
+</content>

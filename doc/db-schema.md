@@ -1,9 +1,30 @@
 # myATHENA3 Database Schema
 
+> 로컬 Supabase(`127.0.0.1:54322`) 실제 스키마 기준. 행 수는 현재 로컬 DB snapshot 값이며 환경마다 다를 수 있다.
+> 갱신: 2026-06-08 (`feature/db-schema-update` 브랜치, 실 DB 인트로스펙션 반영).
+
+## 한눈에 보기
+
+| 구분 | 테이블 | 비고 |
+|------|--------|------|
+| 룩업(차원) | `lu_*` 22개 | SAP 임포트 시 자동 추출/업서트 |
+| 코어 SAP 팩트 | `equipment`, `service_orders`, `service_tasks`, `part_usage`, `equipment_monthly_metrics`, `sales_forecast_intl`, `sales_forecast_domestic` | CSV 임포트 대상 |
+| 관리자 마스터 | `branches`, `personnel`, `personnel_divisions` | UI(`/admin/*`) 로 CRUD, SAP 임포트 아님 |
+| 지식베이스 | `ccb_documents` | CCB JSONL 임포트 + pgvector 임베딩 검색 |
+| VOC | `voc_meetings`, `voc_meeting_attachments` | 고객 미팅 관리, Storage 첨부 |
+| 시스템/지원 | `users`, `import_logs` | |
+| 머티리얼라이즈드 뷰 | `mv_equipment_monthly_summary`, `mv_monthly_part_stats` | 임포트 후 자동 refresh |
+
+> **폐기 이력**: Strategy/CIP 인프라(테이블 15개·MV `mv_cip_dashboard`·뷰 `v_action_queue*`)는 `20260522000001_drop_strategy_infra.sql` 에서 전량 drop 되었다. 공유 인프라와 `ccb_documents` 는 유지.
+>
+> ⚠️ **정리 후보 (orphan)** — 아래 "Orphan / 정리 대상" 섹션 참고: `sla_definitions` 테이블, `lu_wo_types` 테이블, `get_cip_timeline()` / `get_or_create_rollout_for_cip()` 함수.
+
+## ER Diagram
+
 ```mermaid
 erDiagram
     %% ============================================================
-    %% LOOKUP TABLES (Dimension)
+    %% LOOKUP TABLES (Dimension) — 22개
     %% ============================================================
     lu_countries {
         text code PK
@@ -70,22 +91,20 @@ erDiagram
     }
     lu_defect_codes {
         text code PK
-        text group_code
         text name
     }
     lu_cause_codes {
         text code PK
-        text group_code
         text name
     }
     lu_damage_codes {
-        text code PK
         text group_code
+        text code PK
         text name
     }
     lu_activity_codes {
-        text code PK
         text group_code
+        text code PK
         text name
     }
     lu_material_groups {
@@ -100,23 +119,31 @@ erDiagram
         text code PK
         text name
     }
+    lu_wo_types {
+        text code PK
+        text name
+    }
 
-    %% Lookup hierarchy
-    lu_models ||--o{ lu_segments : segment_code
-    lu_models ||--o{ lu_platforms : platform_code
-    lu_models ||--o{ lu_business_types : business_type_code
-    lu_customers ||--o{ lu_countries : country_code
-    lu_customer_lines ||--o{ lu_customers : customer_code
+    %% Lookup hierarchy (실제 FK)
+    lu_models }o--|| lu_segments : segment_code
+    lu_models }o--|| lu_platforms : platform_code
+    lu_models }o--|| lu_business_types : business_type_code
+    lu_customers }o--|| lu_countries : country_code
+    lu_customer_lines }o--|| lu_customers : customer_code
 
     %% ============================================================
-    %% CORE SAP TABLES (Fact)
+    %% CORE SAP FACT TABLES
     %% ============================================================
     equipment {
         uuid id PK
-        text equip_no UK "4568 rows"
+        text equip_no UK "4,568 rows"
         text sap_equip_no
+        text upper_equip_no
+        text fsc
+        boolean as_bom
         text wo
         text equip_id
+        text plant
         text model_code FK
         text country_code FK
         text customer_code FK
@@ -126,17 +153,20 @@ erDiagram
         text segment_code FK
         text work_center_code FK
         text sales_mode_code FK
+        text wo_type_code "no FK"
         date shipping_date
         date fab_in_date
+        date sign_off_date
         date warranty_start
         date warranty_end
+        text status
     }
 
     service_orders {
         uuid id PK
-        text order_no UK "46957 rows"
+        text order_no UK "46,957 rows"
         text order_type_code FK
-        text equip_no "no FK"
+        text equip_no "logical"
         text model_code FK
         text country_code FK
         text customer_code FK
@@ -154,16 +184,16 @@ erDiagram
         boolean rework
         date work_start_date
         date work_end_date
-        text part_group_code "GENERATED"
+        text part_group_code "GENERATED right(title_sort,2)"
     }
 
     service_tasks {
         uuid id PK
-        text order_no "no FK, 236043 rows"
+        text order_no "logical, 472,086 rows"
         text task_no
-        text worker_id
-        date record_date
         text task_code FK
+        text worker_id "logical → personnel"
+        date record_date
         text act_type_code FK
         text cost_type_code FK
         text warranty_code FK
@@ -180,7 +210,7 @@ erDiagram
 
     part_usage {
         uuid id PK
-        text order_no "no FK, 91097 rows"
+        text order_no "logical, 114,182 rows"
         text part_no
         text task_no
         text location_code
@@ -189,14 +219,15 @@ erDiagram
         text material_group_new FK
         text equip_no "denormalized"
         text model_code "denormalized"
-        text damage_code
-        text activity_code
+        text damage_code "no FK"
+        text activity_code "no FK"
         int used_qty
+        boolean is_return
     }
 
     equipment_monthly_metrics {
         uuid id PK
-        text sap_equip_no "574050 rows"
+        text sap_equip_no "574,050 rows"
         text year_month
         text division
         numeric value
@@ -205,43 +236,71 @@ erDiagram
         text customer_line_code "denormalized"
     }
 
-    %% Core SAP relationships
-    equipment ||--o{ lu_models : model_code
-    equipment ||--o{ lu_countries : country_code
-    equipment ||--o{ lu_customers : customer_code
-    equipment ||--o{ lu_customer_lines : customer_line_code
-    equipment ||--o{ lu_business_types : business_type_code
-    equipment ||--o{ lu_platforms : platform_code
-    equipment ||--o{ lu_segments : segment_code
-    equipment ||--o{ lu_work_centers : work_center_code
-    equipment ||--o{ lu_sales_modes : sales_mode_code
+    sales_forecast_intl {
+        uuid id PK
+        text wo_planned "554 rows"
+        text customer_code
+        text customer_line_code
+        text model_code
+        text business_type_code
+        int planned_qty
+        numeric planned_price
+        text currency
+        text shipping_plan_ym
+        int pm_count
+    }
 
-    service_orders ||--o{ lu_order_types : order_type_code
-    service_orders ||--o{ lu_countries : country_code
-    service_orders ||--o{ lu_business_types : business_type_code
-    service_orders ||--o{ lu_customers : customer_code
-    service_orders ||--o{ lu_customer_lines : customer_line_code
-    service_orders ||--o{ lu_models : model_code
-    service_orders ||--o{ lu_work_centers : work_center_code
-    service_orders ||--o{ lu_act_types : act_type_code
-    service_orders ||--o{ lu_cost_types : cost_type_code
-    service_orders ||--o{ lu_warranty_codes : warranty_code
-    service_orders ||--o{ lu_priorities : priority_code
+    sales_forecast_domestic {
+        uuid id PK
+        text production_lot "459 rows"
+        text wo
+        text plan_version
+        text customer_code
+        text customer_line_code
+        text model_code
+        text country_code
+        date production_end_date
+        int planned_qty
+        date part_delivery_date
+    }
 
-    service_tasks ||--o{ lu_task_codes : task_code
-    service_tasks ||--o{ lu_act_types : act_type_code
-    service_tasks ||--o{ lu_cost_types : cost_type_code
-    service_tasks ||--o{ lu_warranty_codes : warranty_code
-    service_tasks ||--o{ lu_priorities : priority_code
-    service_tasks ||--o{ lu_work_centers : work_center_code
+    %% Core SAP FK relationships
+    equipment }o--|| lu_models : model_code
+    equipment }o--|| lu_countries : country_code
+    equipment }o--|| lu_customers : customer_code
+    equipment }o--|| lu_customer_lines : customer_line_code
+    equipment }o--|| lu_business_types : business_type_code
+    equipment }o--|| lu_platforms : platform_code
+    equipment }o--|| lu_segments : segment_code
+    equipment }o--|| lu_work_centers : work_center_code
+    equipment }o--|| lu_sales_modes : sales_mode_code
 
-    part_usage ||--o{ lu_material_groups : material_group_new
+    service_orders }o--|| lu_order_types : order_type_code
+    service_orders }o--|| lu_countries : country_code
+    service_orders }o--|| lu_business_types : business_type_code
+    service_orders }o--|| lu_customers : customer_code
+    service_orders }o--|| lu_customer_lines : customer_line_code
+    service_orders }o--|| lu_models : model_code
+    service_orders }o--|| lu_work_centers : work_center_code
+    service_orders }o--|| lu_act_types : act_type_code
+    service_orders }o--|| lu_cost_types : cost_type_code
+    service_orders }o--|| lu_warranty_codes : warranty_code
+    service_orders }o--|| lu_priorities : priority_code
+
+    service_tasks }o--|| lu_task_codes : task_code
+    service_tasks }o--|| lu_act_types : act_type_code
+    service_tasks }o--|| lu_cost_types : cost_type_code
+    service_tasks }o--|| lu_warranty_codes : warranty_code
+    service_tasks }o--|| lu_priorities : priority_code
+    service_tasks }o--|| lu_work_centers : work_center_code
+
+    part_usage }o--|| lu_material_groups : material_group_new
 
     %% Logical links (no FK constraint)
-    service_orders }o--|| equipment : "equip_no (logical)"
-    service_tasks }o--|| service_orders : "order_no (logical)"
-    part_usage }o--|| service_orders : "order_no (logical)"
-    service_tasks }o--|| personnel : "worker_id (logical)"
+    service_orders }o..|| equipment : "equip_no (logical)"
+    service_tasks }o..|| service_orders : "order_no (logical)"
+    part_usage }o..|| service_orders : "order_no (logical)"
+    service_tasks }o..|| personnel : "worker_id (logical)"
 
     %% ============================================================
     %% ADMIN-MANAGED MASTER TABLES
@@ -262,11 +321,8 @@ erDiagram
         text first_multi_model
         date first_multi_level_start
         text second_multi_model
-        date second_multi_level_start
         text third_multi_model
-        date third_multi_level_start
         text fourth_multi_model
-        date fourth_multi_level_start
         timestamptz created_at
         timestamptz updated_at
     }
@@ -279,201 +335,84 @@ erDiagram
 
     branches {
         uuid id PK
-        text customer_line_name
+        text customer_line_name "371 rows"
         text office
         text country_code FK
+        timestamptz imported_at
+        timestamptz updated_at
     }
 
-    sales_forecast_intl {
-        uuid id PK
-        text customer_code "554 rows"
-        text customer_line_code
-        text model_code
-        text wo_planned
-        text wo_actual
-        text business_type_code
-        int planned_qty
-        numeric planned_price
-        text currency
-        text shipping_plan_ym
-        int pm_count
-    }
-
-    sales_forecast_domestic {
-        uuid id PK
-        text wo "459 rows"
-        text production_lot
-        text plan_version
-        text customer_code
-        text customer_line_code
-        text model_code
-        text country_code
-        date production_end_date
-        int planned_qty
-        date part_delivery_date
-    }
+    personnel_divisions }o--|| personnel : personnel_id
+    personnel_divisions }o--|| lu_business_types : division_code
+    branches }o--|| lu_countries : country_code
 
     %% ============================================================
-    %% CIP PLATFORM
+    %% KNOWLEDGE BASE (CCB)
     %% ============================================================
-    cip_items {
-        uuid id PK
-        text cip_no UK "auto-generated"
-        text stage "enum 12 stages"
-        text journey_type "A or B"
-        text action_priority
-        text equip_no FK
-        text model_code
-        text customer_line_code
-        uuid branch_id FK "→ branches.id (Phase 1)"
-        text target_part_group FK
-        text assigned_engineer FK
-        text assigned_manager FK
-        text created_by FK
-        uuid screening_result_id FK
-        text title
-        text root_cause
-        jsonb effectiveness
-        jsonb five_why
-        jsonb fishbone
-    }
-
-    cip_stage_history {
-        uuid id PK
-        uuid cip_id FK
-        text from_stage
-        text to_stage
-        text changed_by
-    }
-
-    cip_attachments {
-        uuid id PK
-        uuid cip_id FK
-        text file_name
-        text file_url
-    }
-
-    cip_comments {
-        uuid id PK
-        uuid cip_id FK
-        text comment_type "enum"
-        text content
-    }
-
-    cip_linked_orders {
-        uuid id PK
-        uuid cip_id FK
-        text order_no FK
-        text link_type "enum"
-    }
-
-    cip_test_plans {
-        uuid id PK
-        uuid cip_id FK
-        text plan_type "enum"
-        jsonb checklist
-        text overall_result "enum"
-    }
-
-    cip_rollouts {
-        uuid id PK
-        uuid cip_id FK
-        uuid ccb_id FK
-        int total_target
-        int completed
-        text tier "enum"
-    }
-
-    cip_rollout_targets {
-        uuid id PK
-        uuid rollout_id FK
-        text equip_no FK
-        text status "enum"
-    }
-
-    cip_investigation_photos {
-        uuid id PK
-        uuid cip_id FK
-        text uploaded_by FK
-        text file_url
-    }
-
     ccb_documents {
         uuid id PK
         text ccb_no UK
         text title
         text content
         text summary
-        vector embedding "1024dim"
+        text[] target_model
+        text[] target_module
+        text[] target_part_group
+        text[] country_codes
+        text solution_type
+        boolean verified
+        vector embedding "1024 dim (pgvector)"
+        text old_part_no
+        text new_part_no
+        text source
     }
-
-    %% CIP relationships
-    cip_items ||--o{ equipment : equip_no
-    cip_items ||--o{ lu_part_groups : target_part_group
-    cip_items ||--o{ screening_results : screening_result_id
-    cip_items ||--o{ users : assigned_engineer
-    cip_items ||--o{ users : assigned_manager
-    cip_items ||--o{ users : created_by
-    cip_stage_history }o--|| cip_items : cip_id
-    cip_attachments }o--|| cip_items : cip_id
-    cip_comments }o--|| cip_items : cip_id
-    cip_linked_orders }o--|| cip_items : cip_id
-    cip_linked_orders ||--o{ service_orders : order_no
-    cip_test_plans }o--|| cip_items : cip_id
-    cip_rollouts }o--|| cip_items : cip_id
-    cip_rollouts ||--o{ ccb_documents : ccb_id
-    cip_rollout_targets }o--|| cip_rollouts : rollout_id
-    cip_rollout_targets ||--o{ equipment : equip_no
-    cip_investigation_photos }o--|| cip_items : cip_id
-    cip_investigation_photos ||--o{ users : uploaded_by
 
     %% ============================================================
-    %% SCREENING & SUPPORT
+    %% VOC (고객 미팅)
     %% ============================================================
-    screening_results {
+    voc_meetings {
         uuid id PK
-        text year_month "272 rows"
-        text model_code
-        text customer_line_code
-        uuid branch_id FK "→ branches.id (Phase 1)"
-        text part_group_code FK
-        text status "enum"
-        int call_count
-        numeric rework_rate
+        text title "3 rows"
+        date meeting_date
+        text business_type_code FK
+        text customer_code FK
+        text customer_line_code FK
+        text country_code FK
+        text meeting_type
+        text status "enum 예정/완료/Completed/Follow-up/Cancelled"
+        uuid series_id "self group, no FK"
+        date next_meeting_date
+        timestamptz created_at
+        timestamptz updated_at
     }
 
-    screening_hints {
+    voc_meeting_attachments {
         uuid id PK
-        uuid screening_result_id FK
-        text hint_text
+        uuid meeting_id FK
+        text stage "enum pre/result"
+        text file_name
+        text file_path "storage: voc-attachments"
+        bigint file_size
+        text mime_type
     }
 
-    so_descriptions {
-        text order_no PK
-        text desc_text
-    }
+    voc_meetings }o--|| lu_business_types : business_type_code
+    voc_meetings }o--|| lu_customers : customer_code
+    voc_meetings }o--|| lu_customer_lines : customer_line_code
+    voc_meetings }o--|| lu_countries : country_code
+    voc_meeting_attachments }o--|| voc_meetings : meeting_id
 
-    so_description_hints {
-        uuid id PK
-        text order_no FK
-        text hint_type "enum"
-        text desc_text
-    }
-
+    %% ============================================================
+    %% SYSTEM / SUPPORT
+    %% ============================================================
     users {
         text id PK
         text name
         text email
-        text role "enum"
-    }
-
-    notifications {
-        uuid id PK
-        text user_id
-        uuid cip_id FK
-        text type "enum"
-        text title
-        boolean is_read
+        text role
+        text country_code
+        text work_center_code
+        boolean is_active
     }
 
     import_logs {
@@ -483,20 +422,39 @@ erDiagram
         int row_count
         int success_count
         int error_count
-        text status "enum"
+        jsonb errors
+        text status "completed/failed"
+        timestamptz started_at
+        timestamptz completed_at
     }
-
-    screening_results ||--o{ lu_part_groups : part_group_code
-    screening_results ||--o{ branches : branch_id
-    cip_items ||--o{ branches : branch_id
-    branches ||--o{ lu_countries : country_code
-    personnel_divisions }o--|| personnel : personnel_id
-    personnel_divisions ||--o{ lu_business_types : division_code
-    screening_hints }o--|| screening_results : screening_result_id
-    so_descriptions }o--|| service_orders : order_no
-    so_description_hints }o--|| service_orders : order_no
-    notifications ||--o{ cip_items : cip_id
 ```
+
+## Key Constraints
+
+### Primary / Unique keys
+- `equipment` — UK `equip_no`
+- `service_orders` — UK `order_no`
+- `service_tasks` — UK `(order_no, task_no, worker_id, record_date)`
+- `part_usage` — UK `(order_no, part_no, task_no, location_code, usage_date, part_path)`
+- `equipment_monthly_metrics` — UK `(sap_equip_no, year_month, division)`
+- `personnel` — UK `worker_id`
+- `personnel_divisions` — PK 복합 `(personnel_id, division_code)`
+- `ccb_documents` — UK `ccb_no`
+
+이 UK 들이 임포트 RPC 의 `ON CONFLICT` 업서트 키로 사용된다.
+
+### 참조 무결성 동작
+- `branches.country_code`, `voc_meetings.*_code` → lu_* : `ON UPDATE CASCADE ON DELETE SET NULL` (룩업에 없는 코드 허용)
+- `personnel_divisions.division_code` → `lu_business_types` : `ON UPDATE CASCADE ON DELETE RESTRICT`
+- `personnel_divisions.personnel_id` → `personnel` : `ON DELETE CASCADE`
+- `voc_meeting_attachments.meeting_id` → `voc_meetings` : `ON DELETE CASCADE`
+- 그 외 코어 FK(`equipment`, `service_orders`, `service_tasks`, `part_usage`)는 기본 동작(NO ACTION).
+
+### Generated column
+- `service_orders.part_group_code` = `right(title_sort, 2)` (STORED, 자동 계산).
+
+### Denormalization
+`service_tasks` / `part_usage` / `equipment_monthly_metrics` 는 분석 성능을 위해 `model_code`·`country_code`·`customer_line_code` 등을 **비정규화**해서 들고 있다(해당 컬럼엔 FK 없음). 코어 조인 키(`order_no`, `equip_no`, `sap_equip_no`)도 FK 없는 **논리적 링크**다 — 임포트 순서·시점 차이로 인한 적재 실패를 피하기 위함.
 
 ## Materialized Views
 
@@ -505,57 +463,99 @@ flowchart LR
     SO[service_orders] --> MV1[mv_monthly_part_stats]
     SO --> MV2[mv_equipment_monthly_summary]
     EQ[equipment] --> MV2
-    CIP[cip_items] --> MV3[mv_cip_dashboard]
 
     MV1 --- D1["model + customer_line + part_group + month
-    call_count, rework_count, rework_rate, avg_work_time"]
+    call_count, rework_count, rework_rate, avg_work_time
+    (17,043 rows)"]
     MV2 --- D2["equip_no + month
-    total_calls, rework_calls, avg_work_time"]
-    MV3 --- D3["stage + journey + priority + model + country
-    item_count, avg_age_days"]
+    total_calls, rework_calls, avg_work_time
+    (21,908 rows)"]
 ```
+
+- `refresh_all_materialized_views()` 가 두 MV 를 순차 refresh 하며, 모든 SAP 임포트의 마지막 단계에서 호출된다.
+- (구) `mv_cip_dashboard` 는 Strategy 폐기와 함께 drop 됨.
+
+## RPC Functions
+
+### 임포트 업서트 (chunk = 2,000 / CCB = 200)
+| RPC | 대상 |
+|-----|------|
+| `upsert_equipment_batch(jsonb)` | equipment |
+| `upsert_service_orders_batch(jsonb)` | service_orders |
+| `upsert_service_tasks_batch(jsonb)` | service_tasks |
+| `upsert_part_usage_batch(jsonb)` | part_usage |
+| `upsert_equipment_monthly_metrics_batch(jsonb)` | equipment_monthly_metrics |
+| `upsert_sales_forecast_intl_batch(jsonb)` | sales_forecast_intl |
+| `upsert_sales_forecast_domestic_batch(jsonb)` | sales_forecast_domestic |
+| `upsert_branches_batch(jsonb)` | branches |
+| `upsert_ccb_documents_batch(jsonb)` | ccb_documents |
+
+### 룩업 업서트
+`upsert_lookup_batch(p_table, p_rows)`, `upsert_lookup_with_group_batch(p_table, p_rows)`,
+`upsert_lookup_countries_batch`, `upsert_lookup_customers_batch`, `upsert_lookup_customer_lines_batch`,
+`upsert_lookup_models_batch`, `upsert_lookup_work_centers_batch`.
+
+### VOC 캐스케이드 드롭다운
+`get_voc_countries()`, `get_voc_business_types(p_country_code)`,
+`get_voc_customers(p_country_code, p_business_type_code)`,
+`get_voc_customer_lines(p_country_code, p_business_type_code, p_customer_code)` (+ 1-인자 오버로드).
+
+### CCB 검색
+`search_ccb_by_embedding(p_query_embedding vector, ...)`, `mark_ccb_embedding_dirty(p_ccb_id)`.
+
+### 시스템
+`refresh_all_materialized_views()`, `update_updated_at()` (트리거).
+
+## Orphan / 정리 대상
+
+Strategy/CIP 폐기 후 남은 잔재. 다음 마이그레이션에서 정리 권장:
+
+| 객체 | 종류 | 상태 |
+|------|------|------|
+| `sla_definitions` | 테이블 (0행) | 앱 코드 참조 없음. Strategy 잔재. |
+| `lu_wo_types` | 테이블 (0행) | `equipment.wo_type_code` 에 FK 없음, 임포트 추출도 안 함 → 사실상 미사용. |
+| `get_cip_timeline(uuid)` | 함수 | 본문이 drop된 `cip_stage_history` 참조 → 호출 시 에러. |
+| `get_or_create_rollout_for_cip(uuid)` | 함수 | 본문이 drop된 `cip_items` 참조 → 호출 시 에러. |
+
+> `drop_strategy_infra` 가 `get_cip_timeline(text)` / `get_or_create_rollout_for_cip(text)` 시그니처만 drop 했고, 실제 배포된 `(uuid)` 오버로드가 남아 있어 발생한 누락이다.
 
 ## Data Flow (SAP Import)
 
+`/admin/import` UI → `POST /api/import` (SSE 스트리밍). 파이프라인: PapaParse(BOM/NBSP 정리) → 룩업 추출·업서트 → transform(+ ZCSR0150 은 unpivot) → 2,000행 청크 업서트(청크 실패 시 행 단위 재시도) → MV refresh → `import_logs` 기록.
+
 ```mermaid
 flowchart TD
-    subgraph SAP["SAP mySERVICE CSV (8 files)"]
-        F1[ZCSR0010.csv]
-        F2[ZCSR0070D_INSTALL.csv]
-        F3[ZCSR0070D_MAINT.csv]
-        F4[ZCSR0140D.csv]
-        F5[ZCSR0100.csv]
-        F6[ZCSR0150.csv]
-        F8[ZSDR0030D.csv]
-        F9[ZSDR0040D.csv]
-    end
-
-    subgraph IMPORT["Import Pipeline"]
-        PARSE[PapaParse + BOM/NBSP fix]
-        LOOKUP[Lookup Extraction]
-        TRANSFORM[Transform + Unpivot]
-        UPSERT[Chunk Upsert RPC 2000rows]
-        REFRESH[Refresh MVs]
+    subgraph SAP["SAP CSV (8 T-codes)"]
+        F1[ZCSR0010]
+        F2[ZCSR0070D_INSTALL]
+        F3[ZCSR0070D]
+        F4[ZCSR0140D]
+        F5[ZCSR0100]
+        F6[ZCSR0150]
+        F8[ZSDR0030D]
+        F9[ZSDR0040D]
     end
 
     subgraph DB["PostgreSQL (Supabase)"]
-        T1[equipment 4568]
-        T2[service_orders 46957]
-        T3[service_tasks 236043]
-        T4[part_usage 91097]
-        T5[equipment_monthly_metrics 574050]
+        T1[equipment 4,568]
+        T2[service_orders 46,957]
+        T3[service_tasks 472,086]
+        T4[part_usage 114,182]
+        T5[equipment_monthly_metrics 574,050]
         T7[sales_forecast_intl 554]
         T8[sales_forecast_domestic 459]
         LU[22 Lookup Tables]
     end
 
-    subgraph ADMIN["Admin UI (not SAP-imported)"]
-        AT1[branches 470]
-        AT2[personnel 5]
+    subgraph ADMIN["Admin UI (SAP 임포트 아님)"]
+        AT1[branches 371 — /admin/branch]
+        AT2[personnel 5 — /admin/worker]
     end
 
-    F1 --> PARSE --> LOOKUP --> LU
-    PARSE --> TRANSFORM --> UPSERT
+    subgraph KB["Knowledge Base"]
+        CCB[ccb_documents — JSONL 임포트 /api/admin/import-ccb]
+    end
+
     F1 --> T1
     F2 --> T2
     F3 --> T2
@@ -564,17 +564,21 @@ flowchart TD
     F6 --> T5
     F8 --> T7
     F9 --> T8
-    UPSERT --> REFRESH
+    F1 -. lookup 추출 .-> LU
+    F2 -. lookup 추출 .-> LU
 ```
+
+전 T-code별 컬럼 매핑·룩업 추출·업데이트 주기는 [`data_csv.md`](./data_csv.md) 참고.
 
 ## Recent migrations
 
-- **2026-05-11** `20260511000001_create_personnel_table.sql` — `personnel` 마스터 테이블 (id bigint identity, worker_id unique, 멀티모델 1~4) + `trg_personnel_updated` 트리거
-- **2026-05-19** `20260519000001_add_branch_id_phase1.sql` — `screening_results.branch_id`, `cip_items.branch_id` 추가 (uuid FK → branches.id, ON DELETE SET NULL) + 인덱스 + `customer_line_code` 기반 자동 채움 트리거
-- **2026-05-19** `20260519000002_branch_id_phase2.sql` — `v_action_queue` 뷰의 branches JOIN 을 `b.id = x.branch_id` 기반으로 교체
-- **2026-05-19** `20260519000003_branch_id_phase3.sql` — `branches.customer_line_code` 제거 + 자동 매칭 트리거/함수 폐기. SAP 임포트는 더 이상 branch_id 자동 채움 X — admin 사후 수동 매핑.
-- **2026-05-20** `20260520000001_drop_employees_table.sql` — `employees` 테이블 + `upsert_employees_batch(jsonb)` RPC 폐기. ZCSR0210 인원마스터 임포트는 더 이상 사용하지 않으며, 동일 도메인은 `personnel` 테이블 + `/admin/worker` UI 가 대체. 같은 PR 에서 `BRANCH` 임포트도 제거 (branches 는 `/admin/branch` UI 로 관리).
-- **2026-05-21** `20260521000001_add_division_to_personnel.sql` — `personnel.division text` 추가 (idempotent). admin/worker 폼: 부서 자유 텍스트화 + division 컬럼 추가 + 국가↔브랜치 관계형 드롭다운.
-- **2026-05-21** `20260521000002_lu_models_business_type_fk.sql` — `lu_models.business_type_code text references lu_business_types(code)` 추가 (모델↔사업유형 1:1 정규화) + 인덱스. `equipment` 기반 백필. `upsert_lookup_models_batch` RPC 갱신 (business_type_code coalesce 보존). 임포트 ZCSR0010 / ZCSR0070D(_INSTALL) 의 lu_models 추출에 business_type_code extraColumn 추가.
-- **2026-05-22** `20260522000001_branches_country_code_fk.sql` — `branches.country_code` → `lu_countries(code)` FK 추가 (ON DELETE SET NULL, ON UPDATE CASCADE). 사전 정리(고아 country_code → NULL). admin/branch 폼의 country_code 자유 입력 → `lu_countries` 기반 Select 드롭다운으로 교체.
-- **2026-05-22** `20260522000010_personnel_divisions.sql` — `personnel_divisions(personnel_id bigint FK→personnel, division_code text FK→lu_business_types, PK 복합)` 신규. 기존 `personnel.division` 값을 lu_business_types 매칭 행만 백필 후 `personnel.division` 컬럼 DROP. admin/worker 폼: division 단일 Select → MultiSelect(Popover + Command + Checkbox) 로 복수 선택 가능. `src/components/ui/multi-select.tsx` 신규.
+- **2026-05-19** `add_branch_id_phase1~3` — (이후 Strategy 폐기로 관련 컬럼/뷰 일부 정리됨)
+- **2026-05-20** `drop_employees_table` — `employees` + `upsert_employees_batch` 폐기. `personnel` + `/admin/worker` 가 대체. BRANCH 임포트도 제거(`/admin/branch` 로 관리).
+- **2026-05-21** `lu_models_business_type_fk` — `lu_models.business_type_code → lu_business_types` FK + 임포트 추출 추가.
+- **2026-05-22** `branches_country_code_fk` — `branches.country_code → lu_countries` FK(ON DELETE SET NULL). admin/branch 폼 Select 드롭다운화.
+- **2026-05-22** `drop_strategy_infra` — Strategy/CIP 인프라 전량 폐기(테이블 15·MV 1·뷰 2·함수 7). 공유 인프라·CCB 유지. `refresh_all_materialized_views()` 재정의.
+- **2026-05-22** `personnel_divisions` — `personnel_divisions(personnel_id, division_code)` 신규(N:M). `personnel.division` 컬럼 DROP. admin/worker 폼 MultiSelect 화.
+- **2026-05-23** `voc_meetings` — `voc_meetings` + `voc_meeting_attachments` + `voc-attachments` Storage 버킷/정책. myVOC 미팅 관리 통합.
+- **2026-05-23** `voc_equipment_cascade_rpcs` — `get_voc_*` 캐스케이드 드롭다운 RPC 추가.
+</content>
+</invoke>
