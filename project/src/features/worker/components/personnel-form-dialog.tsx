@@ -35,14 +35,14 @@ import {
   personnelFormSchema,
   formToInput,
   type PersonnelFormValues,
-} from './schema';
+} from '../lib/schema';
 import {
   createPersonnel,
   updatePersonnel,
   fetchBranchOptions,
   fetchBusinessTypes,
-} from './api';
-import type { Personnel, PersonnelInput } from './types';
+} from '../api';
+import type { Personnel, PersonnelInput } from '../lib/types';
 
 interface Props {
   open: boolean;

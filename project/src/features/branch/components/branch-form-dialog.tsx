@@ -34,9 +34,9 @@ import {
   branchFormSchema,
   formToInput,
   type BranchFormValues,
-} from './schema';
-import { createBranch, fetchCountries, updateBranch } from './api';
-import type { Branch, BranchInput } from './types';
+} from '../lib/schema';
+import { createBranch, fetchCountries, updateBranch } from '../api';
+import type { Branch, BranchInput } from '../lib/types';
 
 interface Props {
   open: boolean;

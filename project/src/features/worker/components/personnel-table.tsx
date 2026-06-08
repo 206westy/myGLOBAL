@@ -15,8 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { useToast } from '@/hooks/use-toast';
-import { deletePersonnel } from './api';
-import type { Personnel } from './types';
+import { deletePersonnel } from '../api';
+import type { Personnel } from '../lib/types';
 
 interface Props {
   rows: Personnel[];
