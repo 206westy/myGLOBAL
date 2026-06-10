@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { supabase } from "@/lib/supabase/client"
+import { fetchImportHistory } from "../api"
 import { useImportStore } from "../hooks/use-import-store"
 
 export function ImportHistoryTable() {
@@ -9,12 +9,12 @@ export function ImportHistoryTable() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase
-        .from("import_logs")
-        .select("*")
-        .order("started_at", { ascending: false })
-        .limit(20)
-      if (data) setImportHistory(data)
+      try {
+        const data = await fetchImportHistory()
+        setImportHistory(data)
+      } catch {
+        // 이력 조회 실패 시 조용히 무시 (기존 동작 유지)
+      }
     }
     load()
   }, [setImportHistory])
