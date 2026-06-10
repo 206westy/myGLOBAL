@@ -2,10 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth, subMonths } from 'date-fns';
-import { supabase } from '@/lib/supabase/client';
+import { fetchImportStatus } from '../api';
 
 export const IMPORT_DUE_DAY = 4;
-const MONTHLY_TCODE = 'ZCSR0150';
 
 export type ImportStatus = 'loading' | 'ok' | 'overdue' | 'upcoming';
 
@@ -29,33 +28,14 @@ export function useImportStatus(): ImportStatusResult {
     queryKey: ['import', 'status', currentMonthYM],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const [metricsRes, logRes] = await Promise.all([
-        supabase
-          .from('equipment_monthly_metrics')
-          .select('id', { head: true, count: 'exact' })
-          .eq('year_month', previousMonthYM),
-        supabase
-          .from('import_logs')
-          .select('started_at, completed_at')
-          .eq('tcode', MONTHLY_TCODE)
-          .eq('status', 'completed')
-          .gte('started_at', currentMonthStart.toISOString())
-          .order('started_at', { ascending: false })
-          .limit(1),
-      ]);
-
-      if (metricsRes.error) throw metricsRes.error;
-      if (logRes.error) throw logRes.error;
-
-      const hasPrevMonthData = (metricsRes.count ?? 0) > 0;
-      const logRow = logRes.data?.[0];
-      const lastImportAt = logRow?.completed_at
-        ? new Date(logRow.completed_at)
-        : logRow?.started_at
-          ? new Date(logRow.started_at)
-          : null;
-
-      return { hasPrevMonthData, lastImportAt };
+      const { hasPrevMonthData, lastImportAt } = await fetchImportStatus(
+        previousMonthYM,
+        currentMonthStart.toISOString(),
+      );
+      return {
+        hasPrevMonthData,
+        lastImportAt: lastImportAt ? new Date(lastImportAt) : null,
+      };
     },
   });
 
