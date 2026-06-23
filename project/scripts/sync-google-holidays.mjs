@@ -19,14 +19,39 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// scripts/.env.local 자동 로드 (있을 때만).
+// 운영자 노트북에서 API key 를 보관할 곳. git ignored.
+// 형식: GOOGLE_API_KEY=AIza...
+(function loadLocalEnv() {
+  try {
+    const envPath = path.join(__dirname, '.env.local');
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (!m) continue;
+      const [, key, valRaw] = m;
+      let val = valRaw;
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (!process.env[key]) process.env[key] = val;
+    }
+  } catch {
+    // .env.local 없으면 무시 — env 로 직접 넘기는 시나리오도 허용
+  }
+})();
+
 // ============================================================
 // ▼▼▼ 여기만 수정하면 됨 ▼▼▼
 // ============================================================
 
 // Google Cloud Console 에서 발급한 API key.
-// ⚠ 키 자체는 commit 하지 말 것. 운영자 노트북에서만 채워서 사용.
-//   환경변수 GOOGLE_API_KEY 가 있으면 우선 적용됨.
-//   Google Cloud Console 에서 IP 제한 + API 제한(Calendar API only) 필수 설정.
+// 운영자 노트북: project/scripts/.env.local 에 `GOOGLE_API_KEY=AIza...` 한 줄.
+// 그 파일은 .gitignore 됨 → 절대 commit 되지 않음.
+// 환경변수로 직접 넘겨도 됨 (env > .env.local 우선).
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY || '';
 
 // 받을 국가 목록 (ISO 3166-1 alpha-2). 필요한 만큼 추가/제거.
@@ -43,9 +68,10 @@ const COUNTRIES = [
   'PT',  // Portugal
 ];
 
-// 연도 범위
-const YEAR_FROM = 2024;
-const YEAR_TO = new Date().getUTCFullYear() + 1;   // 올해 +1년까지
+// 연도 범위 — 매 실행 시 현재 연도 ~ 내년까지 갱신.
+// 과거 연도는 한 번 적재되면 그대로 보존됨 (DELETE 가 이 범위만 지움).
+const YEAR_FROM = new Date().getUTCFullYear();
+const YEAR_TO = new Date().getUTCFullYear() + 1;
 
 // 출력 SQL 파일 경로 (상대경로는 이 스크립트 위치 기준)
 // 매번 실행할 때마다 덮어씌워짐. 히스토리 남기려면 파일명에 날짜 직접 추가.

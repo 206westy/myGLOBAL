@@ -8,63 +8,62 @@ Google Calendar 공휴일 → `holiday_google_imports` 테이블 적재용 SQL �
 
 **전제**: 사내 서버는 외부망 호출 불가. 이 스크립트는 **외부망 PC** 에서 실행해 SQL 파일을 만들고, 그 파일을 사내 Supabase 로 옮겨 적용한다.
 
-### 준비
+### 1회 셋업
 
 1. **Google Cloud API key** 발급
-   - https://console.cloud.google.com → API & Services → Credentials → Create credentials → API key
-   - 같은 화면에서 "Calendar API" enable
-   - API key 에 application restriction 설정 권장 (HTTP referrer 또는 IP)
+   - https://console.cloud.google.com → API 및 서비스 → 사용자 인증 정보 → API 키
+   - 같은 화면에서 "Google Calendar API" enable
+   - 키 클릭 → 애플리케이션 제한사항 (IP) + API 제한사항 ("Google Calendar API" 만) 설정 권장
 
-2. **Node.js 18+** 설치 (전역 `fetch` 사용)
+2. **API key 저장 — `project/scripts/.env.local` 생성** (gitignored)
+   ```env
+   GOOGLE_API_KEY=AIzaSy_본인의_실제_키
+   ```
+   스크립트가 실행 시 자동으로 이 파일을 읽음. 코드에 키를 박지 않으니 commit 사고가 없음.
+
+3. **Node.js 18+** 설치 (전역 `fetch` 사용, 추가 npm 의존성 없음)
 
 ### 실행
 
 ```bash
-# 기본: 매핑된 모든 국가, 올해 ±1년
-GOOGLE_API_KEY=AIza... node project/scripts/sync-google-holidays.mjs
-
-# 특정 국가만, 특정 연도 범위
-GOOGLE_API_KEY=AIza... \
-  COUNTRIES=KR,US,JP \
-  YEARS=2025-2027 \
-  node project/scripts/sync-google-holidays.mjs
+node project/scripts/sync-google-holidays.mjs
 ```
 
-### 환경 변수
+→ `project/scripts/output/holidays.sql` 생성 (이 폴더도 gitignored).
 
-| 이름 | 설명 | 기본값 |
+### 설정 변경
+
+스크립트 상단의 **▼▼▼ 여기만 수정하면 됨 ▼▼▼** 블록만 건드리면 됨.
+
+| 상수 | 기본값 | 설명 |
 |---|---|---|
-| `GOOGLE_API_KEY` | **필수**. Google Cloud API key | — |
-| `COUNTRIES` | 쉼표로 구분된 ISO 3166-1 alpha-2 코드 | config 의 모든 국가 |
-| `YEARS` | `YYYY` 또는 `YYYY-YYYY` | 올해 ±1 |
-| `LANG` | calendar id 의 언어 prefix (`en`/`ko`/`ja`...) | `en` |
-| `OUT` | 출력 SQL 파일 경로 | `project/scripts/output/holidays-<timestamp>.sql` |
-| `CONFIG` | 매핑 json 경로 | `project/scripts/google-holiday-calendars.json` |
-| `IMPORTED_BY` | SQL `imported_by` 컬럼 값 (감사용) | `sync-script` |
+| `GOOGLE_API_KEY` | `.env.local` 에서 자동 로드 | 코드에 직접 박을 일 없음 |
+| `COUNTRIES` | KR, JP, CN, TW, SG, US, DE, IE, PT | ISO 3166-1 alpha-2 배열. 필요한 만큼 추가/제거 |
+| `YEAR_FROM` ~ `YEAR_TO` | 현재 연도 ~ 내년 | 매 실행 시 rolling. 과거 연도는 한 번 적재되면 보존됨 |
+| `OUT_PATH` | `scripts/output/holidays.sql` | 매 실행 시 덮어씌움 |
+| `IMPORTED_BY` | `sync-script` | SQL `imported_by` 컬럼 (감사용) |
+| `CALENDARS` | 37개국 매핑 | 국가 코드 → Google holiday calendar id |
+| `INCLUDE_TYPES` | `['public', 'bank']` | 적재할 holiday type. observance/optional/school 제외 |
 
 ### 출력 SQL 적용
 
 USB / 사내 파일 공유 등으로 SQL 파일을 사내 Supabase 머신으로 옮긴 뒤:
 
+**방법 A — Supabase Studio (가장 쉬움)**
+1. Supabase Studio → SQL Editor 열기
+2. 생성된 `.sql` 파일 내용 복붙 → Run
+
+**방법 B — psql**
 ```bash
-# psql 직접
-psql "$DATABASE_URL" -f holidays-2026-06-23.sql
-
-# 또는 Supabase CLI
-npx supabase db execute -f holidays-2026-06-23.sql
+psql "$DATABASE_URL" -f scripts/output/holidays.sql
 ```
 
-SQL 은 `INSERT … ON CONFLICT (country_code, date) DO UPDATE` 형태라 같은 파일을 여러 번 적용해도 안전 (멱등).
-
-### 국가 매핑 추가
-
-[`google-holiday-calendars.json`](google-holiday-calendars.json) 의 `calendars` 객체에 키-값을 추가:
-
-```json
-"NG": "en.nigerian#holiday@group.v.calendar.google.com"
+**방법 C — Supabase CLI**
+```bash
+npx supabase db execute -f scripts/output/holidays.sql
 ```
 
-calendar id 는 https://calendar.google.com 에서 "다른 캘린더 추가 → 관심분야별 → 지역별 공휴일" 로 확인 가능.
+생성된 SQL 은 **DELETE then INSERT** 구조 (sync 범위 내). 같은 범위 재실행 시 stale 행(observance 등 잘못 들어갔던 데이터) 도 깔끔히 정리됨 → 멱등.
 
 ### 머지 우선순위
 
@@ -72,6 +71,11 @@ calendar id 는 https://calendar.google.com 에서 "다른 캘린더 추가 → 
 
 1. 수동 오버라이드 (`holiday_overrides` — admin 이 추가/수정/삭제)
 2. **Google 임포트 (`holiday_google_imports` — 이 스크립트가 적재)**
-3. date-holidays 라이브러리 베이스라인
 
-같은 날짜에 충돌하면 위쪽이 이긴다. Google 임포트는 라이브러리를 덮어쓰고, admin 의 수동 오버라이드는 모두를 덮어쓴다.
+같은 날짜에 충돌하면 수동 오버라이드가 항상 이긴다.
+
+### gitignore
+
+다음은 자동으로 git 추적 안 됨:
+- `scripts/.env.local` — API key 보관
+- `scripts/output/` — 생성된 SQL
