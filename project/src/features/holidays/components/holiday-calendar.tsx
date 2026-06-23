@@ -192,6 +192,7 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                       'group relative aspect-square rounded-md border border-transparent p-1 text-left transition-colors',
                       'hover:border-outline-variant hover:bg-accent/40',
                       h?.source === 'manual' && 'bg-amber-50 dark:bg-amber-900/20',
+                      h?.source === 'google' && 'bg-emerald-50 dark:bg-emerald-900/20',
                       h?.source === 'library' && 'bg-primary/5',
                     )}
                   >
@@ -212,6 +213,9 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                     {h?.source === 'manual' && (
                       <span className="absolute right-1 top-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" />
                     )}
+                    {h?.source === 'google' && (
+                      <span className="absolute right-1 top-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    )}
                   </button>
                 );
               })}
@@ -219,6 +223,9 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
             <div className="mt-3 flex flex-wrap gap-3 border-t border-outline-variant/30 pt-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-3 w-3 rounded bg-primary/20" /> 라이브러리 기본
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-3 rounded bg-emerald-200" /> Google 임포트
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-3 w-3 rounded bg-amber-200" /> 수동 오버라이드
@@ -243,13 +250,18 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium tabular-nums">{h.date}</span>
                       <Badge
-                        variant={h.source === 'manual' ? 'default' : 'secondary'}
-                        className="text-[10px]"
+                        variant={h.source === 'library' ? 'secondary' : 'default'}
+                        className={cn(
+                          'text-[10px]',
+                          h.source === 'google' && 'bg-emerald-600 hover:bg-emerald-600',
+                        )}
                       >
                         {h.source === 'manual' ? (
                           <>
                             <Pencil className="mr-1 h-3 w-3" /> override
                           </>
+                        ) : h.source === 'google' ? (
+                          'google'
                         ) : (
                           'library'
                         )}
