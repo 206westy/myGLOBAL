@@ -53,7 +53,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   countryCode: string;
   year: number;
-  // 라이브러리 항목 클릭 → modify/remove 기본값으로 시작
+  // Google 임포트 항목 클릭 → modify/remove 기본값으로 시작
   baseline?: Holiday | null;
   // 기존 오버라이드 수정
   initial?: HolidayOverride | null;
@@ -68,9 +68,9 @@ const TYPE_OPTIONS: { value: HolidayType; label: string }[] = [
 ];
 
 const ACTION_OPTIONS: { value: HolidayOverrideAction; label: string; help: string }[] = [
-  { value: 'add', label: 'Add (추가)', help: '라이브러리에 없는 임시공휴일 등을 추가' },
-  { value: 'remove', label: 'Remove (제외)', help: '라이브러리는 휴일로 보지만 실제론 아닌 경우' },
-  { value: 'modify', label: 'Modify (수정)', help: '라이브러리 항목의 이름/타입만 수정' },
+  { value: 'add', label: 'Add (추가)', help: 'Google 임포트에 없는 임시공휴일 등을 추가' },
+  { value: 'remove', label: 'Remove (제외)', help: 'Google 은 휴일로 보지만 실제론 아닌 경우' },
+  { value: 'modify', label: 'Modify (수정)', help: 'Google 임포트 항목의 이름/타입만 수정' },
 ];
 
 export function HolidayOverrideDialog({
@@ -175,7 +175,7 @@ export function HolidayOverrideDialog({
         <DialogHeader>
           <DialogTitle>{isEdit ? '오버라이드 수정' : '오버라이드 추가'}</DialogTitle>
           <DialogDescription>
-            라이브러리(date-holidays) 결과를 보정합니다. 동일 (국가/지역/날짜) 조합당 1개만 가능.
+            Google 임포트 결과를 보정합니다. 동일 (국가/지역/날짜) 조합당 1개만 가능.
           </DialogDescription>
         </DialogHeader>
 

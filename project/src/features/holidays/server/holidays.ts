@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { createServiceClient } from '@/lib/supabase/server';
-import { computeLibraryHolidays } from '../lib/library';
 import { mergeHolidays } from '../lib/merge';
 import type {
   HolidayCalendarPayload,
@@ -143,19 +142,38 @@ export async function listHolidayGoogleImports(
 }
 
 // ─────────────────────────────────────────────────────────────
-// 머지된 캘린더 응답: library + google imports + manual overrides
+// lu_countries 룩업 — 국가 picker 옵션 소스
+// ─────────────────────────────────────────────────────────────
+
+export interface CountryLookup {
+  code: string;
+  name_ko: string | null;
+  name_en: string | null;
+}
+
+export async function listLookupCountries(): Promise<CountryLookup[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from('lu_countries')
+    .select('code, name_ko, name_en')
+    .order('code', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as CountryLookup[];
+}
+
+// ─────────────────────────────────────────────────────────────
+// 머지된 캘린더 응답: google imports + manual overrides
 // ─────────────────────────────────────────────────────────────
 
 export async function getHolidayCalendar(
   countryCode: string,
   year: number,
 ): Promise<HolidayCalendarPayload> {
-  const baseline = computeLibraryHolidays(countryCode, year);
   const [overrides, googleImports] = await Promise.all([
     listHolidayOverrides(countryCode, year),
     listHolidayGoogleImports(countryCode, year),
   ]);
-  const holidays = mergeHolidays(baseline, googleImports, overrides);
+  const holidays = mergeHolidays(googleImports, overrides);
   return {
     country_code: countryCode,
     year,
