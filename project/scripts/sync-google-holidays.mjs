@@ -2,27 +2,15 @@
 // ============================================================
 // Google Calendar 공휴일 → Supabase SQL 변환 스크립트
 //
-// 사용처: 외부망(Google 호출 가능) PC 에서 실행해 SQL 파일을 만든 후,
-//        그 파일을 사내 Supabase 로 옮겨 psql/Supabase CLI 로 적재한다.
+// 사용법:
+//   node project/scripts/sync-google-holidays.mjs
 //
-// 의존성: Node.js 18+ (전역 fetch 사용, 추가 패키지 없음)
+// 모든 설정은 아래 CONFIG 블록에서 수정.
+// 외부망 PC 에서 실행 → OUT_PATH 에 SQL 파일 생성
+//   → 그 파일을 사내 Supabase 에 적용 (psql / Supabase Studio / supabase CLI)
 //
-// 사용:
-//   GOOGLE_API_KEY=...  \
-//   COUNTRIES=KR,US,JP  \
-//   YEARS=2025-2027     \
-//     node project/scripts/sync-google-holidays.mjs
-//
-// 옵션 (환경변수):
-//   GOOGLE_API_KEY  필수. Google Cloud Console 에서 발급한 API key.
-//                   "Calendar API" 가 enable 되어 있어야 함.
-//   COUNTRIES       쉼표로 구분된 ISO 3166-1 alpha-2 코드. 기본: 매핑된 모든 국가.
-//   YEARS           YYYY-YYYY 범위 또는 YYYY 단일. 기본: 올해 ± 1.
-//   LANG            Google calendar id 의 언어 prefix 를 덮어쓰려면 사용. 기본 'en'.
-//   OUT             출력 파일 경로. 기본: project/scripts/output/holidays-<timestamp>.sql
-//   CONFIG          calendar id 매핑 json 경로. 기본:
-//                   project/scripts/google-holiday-calendars.json
-//   IMPORTED_BY     SQL 의 imported_by 컬럼에 들어갈 식별자. 기본: 'sync-script'
+// 생성되는 SQL 은 DELETE then INSERT 구조라 같은 범위를 재실행해도
+// 멱등하게 갱신됨 (stale observance 등도 깔끔히 정리).
 // ============================================================
 
 import fs from 'node:fs';
@@ -31,57 +19,108 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+// ============================================================
+// ▼▼▼ 여기만 수정하면 됨 ▼▼▼
+// ============================================================
+
+// Google Cloud Console 에서 발급한 API key.
+// ⚠ 키 자체는 commit 하지 말 것. 운영자 노트북에서만 채워서 사용.
+//   환경변수 GOOGLE_API_KEY 가 있으면 우선 적용됨.
+//   Google Cloud Console 에서 IP 제한 + API 제한(Calendar API only) 필수 설정.
+const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY || '';
+
+// 받을 국가 목록 (ISO 3166-1 alpha-2). 필요한 만큼 추가/제거.
+// CALENDARS 매핑에 없는 코드를 넣으면 해당 국가는 SKIP 됨.
+const COUNTRIES = [
+  'KR',  // South Korea
+  'JP',  // Japan
+  'CN',  // China
+  'TW',  // Taiwan
+  'SG',  // Singapore
+  'US',  // United States
+  'DE',  // Germany
+  'IE',  // Ireland
+  'PT',  // Portugal
+];
+
+// 연도 범위
+const YEAR_FROM = 2024;
+const YEAR_TO = new Date().getUTCFullYear() + 1;   // 올해 +1년까지
+
+// 출력 SQL 파일 경로 (상대경로는 이 스크립트 위치 기준)
+// 매번 실행할 때마다 덮어씌워짐. 히스토리 남기려면 파일명에 날짜 직접 추가.
+const OUT_PATH = path.join(__dirname, 'output', 'holidays.sql');
+
+// SQL 의 imported_by 컬럼 값 (감사 로그용)
+const IMPORTED_BY = 'sync-script';
+
+// 국가 코드 → Google Calendar holiday calendar ID 매핑
+// 필요한 국가는 여기에 추가. 더 많은 calendar id 예시는 google-holiday-calendars.json 참고.
+const CALENDARS = {
+  KR: 'en.south_korea#holiday@group.v.calendar.google.com',
+  JP: 'en.japanese#holiday@group.v.calendar.google.com',
+  CN: 'en.china#holiday@group.v.calendar.google.com',
+  US: 'en.usa#holiday@group.v.calendar.google.com',
+  GB: 'en.uk#holiday@group.v.calendar.google.com',
+  DE: 'en.german#holiday@group.v.calendar.google.com',
+  FR: 'en.french#holiday@group.v.calendar.google.com',
+  IT: 'en.italian#holiday@group.v.calendar.google.com',
+  ES: 'en.spain#holiday@group.v.calendar.google.com',
+  PT: 'en.portuguese#holiday@group.v.calendar.google.com',
+  RU: 'en.russian#holiday@group.v.calendar.google.com',
+  IN: 'en.indian#holiday@group.v.calendar.google.com',
+  BR: 'en.brazilian#holiday@group.v.calendar.google.com',
+  MX: 'en.mexican#holiday@group.v.calendar.google.com',
+  CA: 'en.canadian#holiday@group.v.calendar.google.com',
+  AU: 'en.australian#holiday@group.v.calendar.google.com',
+  NZ: 'en.new_zealand#holiday@group.v.calendar.google.com',
+  SG: 'en.singapore#holiday@group.v.calendar.google.com',
+  MY: 'en.malaysia#holiday@group.v.calendar.google.com',
+  TH: 'en.th#holiday@group.v.calendar.google.com',
+  VN: 'en.vietnamese#holiday@group.v.calendar.google.com',
+  ID: 'en.indonesian#holiday@group.v.calendar.google.com',
+  PH: 'en.philippines#holiday@group.v.calendar.google.com',
+  TW: 'en.taiwan#holiday@group.v.calendar.google.com',
+  HK: 'en.hong_kong#holiday@group.v.calendar.google.com',
+  AE: 'en.ae#holiday@group.v.calendar.google.com',
+  SA: 'en.saudiarabian#holiday@group.v.calendar.google.com',
+  ZA: 'en.sa#holiday@group.v.calendar.google.com',
+  TR: 'en.turkish#holiday@group.v.calendar.google.com',
+  NL: 'en.dutch#holiday@group.v.calendar.google.com',
+  BE: 'en.be#holiday@group.v.calendar.google.com',
+  SE: 'en.swedish#holiday@group.v.calendar.google.com',
+  NO: 'en.norwegian#holiday@group.v.calendar.google.com',
+  DK: 'en.danish#holiday@group.v.calendar.google.com',
+  FI: 'en.finnish#holiday@group.v.calendar.google.com',
+  PL: 'en.polish#holiday@group.v.calendar.google.com',
+  IE: 'en.irish#holiday@group.v.calendar.google.com',
+  AT: 'en.austrian#holiday@group.v.calendar.google.com',
+  CH: 'en.ch#holiday@group.v.calendar.google.com',
+};
+
+// 적재할 holiday 타입.
+// Google Calendar 의 description 을 파싱해서 매핑함.
+// 기본은 실제 쉬는 날만 — 'public' / 'bank' 만 가져오고
+// observance(기념일), optional, school 등은 제외.
+const INCLUDE_TYPES = ['public', 'bank'];
+
+// ============================================================
+// ▲▲▲ 설정 끝 ▲▲▲   이하 구현부 — 수정 불필요
+// ============================================================
+
 if (!GOOGLE_API_KEY) {
-  console.error('ERROR: GOOGLE_API_KEY 환경변수가 필요합니다.');
+  console.error('ERROR: GOOGLE_API_KEY 가 비어있습니다.');
+  console.error('  - 스크립트 상단의 GOOGLE_API_KEY 상수에 직접 박거나');
+  console.error('  - 환경변수 GOOGLE_API_KEY 로 전달하세요.');
   process.exit(1);
 }
-
-const CONFIG_PATH = process.env.CONFIG
-  ?? path.join(__dirname, 'google-holiday-calendars.json');
-const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-const CALENDARS = config.calendars ?? {};
-
-const LANG = process.env.LANG || 'en';
-const IMPORTED_BY = process.env.IMPORTED_BY || 'sync-script';
-
-// 국가 결정
-const requestedCountries = (process.env.COUNTRIES ?? '')
-  .split(',')
-  .map((s) => s.trim().toUpperCase())
-  .filter(Boolean);
-const COUNTRIES = requestedCountries.length > 0
-  ? requestedCountries
-  : Object.keys(CALENDARS);
 
 if (COUNTRIES.length === 0) {
-  console.error('ERROR: 대상 국가가 없습니다. COUNTRIES 환경변수나 config 를 확인하세요.');
+  console.error('ERROR: COUNTRIES 배열이 비어있습니다.');
   process.exit(1);
 }
 
-// 연도 범위 결정
-const thisYear = new Date().getUTCFullYear();
-const yearsEnv = process.env.YEARS;
-let YEAR_FROM, YEAR_TO;
-if (!yearsEnv) {
-  YEAR_FROM = thisYear - 1;
-  YEAR_TO = thisYear + 1;
-} else if (/^\d{4}$/.test(yearsEnv)) {
-  YEAR_FROM = YEAR_TO = Number(yearsEnv);
-} else if (/^\d{4}-\d{4}$/.test(yearsEnv)) {
-  const [a, b] = yearsEnv.split('-').map(Number);
-  YEAR_FROM = Math.min(a, b);
-  YEAR_TO = Math.max(a, b);
-} else {
-  console.error(`ERROR: YEARS 형식이 잘못됨 ('${yearsEnv}'). 'YYYY' 또는 'YYYY-YYYY'.`);
-  process.exit(1);
-}
-
-// 출력 파일 경로
-const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const defaultOut = path.join(__dirname, 'output', `holidays-${stamp}.sql`);
-const OUT = process.env.OUT || defaultOut;
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
 
 // ─────────────────────────────────────────────────────────────
 // 유틸
@@ -97,7 +136,6 @@ function sqlJson(obj) {
 }
 
 async function fetchEventsForCalendar(calendarId, year) {
-  // Google Calendar Events API: 공개 휴일 캘린더는 API key 만으로 접근 가능.
   const url = new URL(
     `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
   );
@@ -117,44 +155,59 @@ async function fetchEventsForCalendar(calendarId, year) {
   return json.items ?? [];
 }
 
-// Google 이벤트에서 holiday_google_imports 행으로 변환
+// Google Calendar 의 description 필드를 보고 holiday type 결정.
+// 일반적인 값:
+//   "Public holiday"  / "National holiday" / "Federal holiday"  → public
+//   "Bank holiday"                                              → bank
+//   "School holiday"                                            → school
+//   "Observance"                                                → observance
+//   "Optional holiday"                                          → optional
+//   (description 없음 / 매칭 안 됨)                              → observance (안전쪽)
+function parseHolidayType(description) {
+  if (!description) return 'observance';
+  const d = description.toLowerCase();
+  if (d.includes('public holiday') || d.includes('national holiday') || d.includes('federal holiday')) return 'public';
+  if (d.includes('bank holiday')) return 'bank';
+  if (d.includes('school holiday')) return 'school';
+  if (d.includes('observance')) return 'observance';
+  if (d.includes('optional')) return 'optional';
+  return 'observance';
+}
+
 function eventToRow(country, ev) {
-  const date = ev.start?.date;            // 종일 이벤트는 start.date 사용
+  const date = ev.start?.date;            // 종일 이벤트
   if (!date) return null;
-  const name = ev.summary || '(no name)';
-  // Google 은 type 분류가 없음. description 에 '공휴일' 'Public holiday' 등 표기가 있으나
-  // 일관되지 않아 기본은 'public' 으로 적재한다.
-  const type = 'public';
+  const type = parseHolidayType(ev.description);
+  if (!INCLUDE_TYPES.includes(type)) return null;   // 필터: 쉬는 날만
   return {
     country_code: country,
     date,
-    name,
+    name: ev.summary || '(no name)',
     type,
     raw: { id: ev.id, summary: ev.summary, description: ev.description ?? null },
   };
 }
 
 // ─────────────────────────────────────────────────────────────
-// 메인 실행
+// 메인
 // ─────────────────────────────────────────────────────────────
 
-console.error(`[sync-google-holidays] countries=${COUNTRIES.join(',')} years=${YEAR_FROM}-${YEAR_TO}`);
-console.error(`[sync-google-holidays] output → ${OUT}`);
+console.error(`[sync-google-holidays]`);
+console.error(`  countries : ${COUNTRIES.join(', ')}`);
+console.error(`  years     : ${YEAR_FROM} – ${YEAR_TO}`);
+console.error(`  output    : ${OUT_PATH}`);
+console.error('');
 
 const rows = [];
 const errors = [];
 
 for (const country of COUNTRIES) {
-  let calendarId = CALENDARS[country];
+  const calendarId = CALENDARS[country];
   if (!calendarId) {
-    errors.push({ country, error: 'no calendar id in config' });
-    console.error(`  ${country}: SKIP — config 에 calendar id 없음`);
+    errors.push({ country, error: 'CALENDARS 매핑에 없음' });
+    console.error(`  ${country}: SKIP — CALENDARS 매핑에 없음`);
     continue;
   }
-  if (LANG !== 'en') {
-    calendarId = calendarId.replace(/^en\./, `${LANG}.`);
-  }
-
   for (let year = YEAR_FROM; year <= YEAR_TO; year += 1) {
     try {
       const events = await fetchEventsForCalendar(calendarId, year);
@@ -174,7 +227,7 @@ for (const country of COUNTRIES) {
   }
 }
 
-// 중복 제거 (country, date) 유일성 보장 — 같은 키는 마지막 값 유지
+// (country, date) 중복 제거 — 같은 키는 마지막 값 유지
 const dedup = new Map();
 for (const r of rows) {
   dedup.set(`${r.country_code}:${r.date}`, r);
@@ -185,65 +238,66 @@ const unique = Array.from(dedup.values()).sort(
 );
 
 // ─────────────────────────────────────────────────────────────
-// SQL 생성
+// SQL 생성 — DELETE then INSERT (해당 범위에서 멱등)
 // ─────────────────────────────────────────────────────────────
 
-const sqlLines = [];
-sqlLines.push('-- ============================================================');
-sqlLines.push('-- Generated by sync-google-holidays.mjs');
-sqlLines.push(`-- Generated at: ${new Date().toISOString()}`);
-sqlLines.push(`-- Countries: ${COUNTRIES.join(', ')}`);
-sqlLines.push(`-- Years: ${YEAR_FROM}-${YEAR_TO}`);
-sqlLines.push(`-- Rows: ${unique.length}`);
-sqlLines.push('-- ============================================================');
-sqlLines.push('');
-sqlLines.push('begin;');
-sqlLines.push('');
+const lines = [];
+lines.push('-- ============================================================');
+lines.push('-- Generated by sync-google-holidays.mjs');
+lines.push(`-- Generated at: ${new Date().toISOString()}`);
+lines.push(`-- Countries: ${COUNTRIES.join(', ')}`);
+lines.push(`-- Years: ${YEAR_FROM}-${YEAR_TO}`);
+lines.push(`-- Rows: ${unique.length}`);
+lines.push('-- ============================================================');
+lines.push('');
+lines.push('begin;');
+lines.push('');
+// 1) 이 sync 범위 내의 기존 데이터를 모두 삭제 (clean slate).
+//    이전 sync 에서 들어왔던 observance 행 등 stale 데이터도 함께 정리됨.
+lines.push('-- 1) clean slate for current sync scope');
+const countriesSql = COUNTRIES.map((c) => sqlEscape(c)).join(', ');
+lines.push(
+  `delete from holiday_google_imports where country_code in (${countriesSql}) and date between '${YEAR_FROM}-01-01' and '${YEAR_TO}-12-31';`,
+);
+lines.push('');
 
 if (unique.length > 0) {
-  // 한 번에 INSERT … ON CONFLICT 로 upsert (1000 행 단위로 청크)
+  // 2) 새 데이터 삽입
+  lines.push('-- 2) insert fresh rows');
   const CHUNK = 1000;
   for (let i = 0; i < unique.length; i += CHUNK) {
     const chunk = unique.slice(i, i + CHUNK);
-    sqlLines.push(
+    lines.push(
       'insert into holiday_google_imports (country_code, date, name, type, raw, imported_by) values',
     );
     chunk.forEach((r, idx) => {
-      const trailing = idx === chunk.length - 1 ? '' : ',';
-      sqlLines.push(
+      const trailing = idx === chunk.length - 1 ? ';' : ',';
+      lines.push(
         `  (${sqlEscape(r.country_code)}, ${sqlEscape(r.date)}, ${sqlEscape(r.name)}, ${sqlEscape(r.type)}, ${sqlJson(r.raw)}, ${sqlEscape(IMPORTED_BY)})${trailing}`,
       );
     });
-    sqlLines.push('on conflict (country_code, date) do update set');
-    sqlLines.push('  name = excluded.name,');
-    sqlLines.push('  type = excluded.type,');
-    sqlLines.push('  raw = excluded.raw,');
-    sqlLines.push('  imported_at = now(),');
-    sqlLines.push('  imported_by = excluded.imported_by;');
-    sqlLines.push('');
+    lines.push('');
   }
 }
 
-sqlLines.push('commit;');
-sqlLines.push('');
+lines.push('commit;');
+lines.push('');
 
 if (errors.length > 0) {
-  sqlLines.push('-- ⚠ Errors encountered (not in SQL above):');
+  lines.push('-- ⚠ Errors:');
   for (const e of errors) {
-    sqlLines.push(`--   ${e.country}${e.year ? ` ${e.year}` : ''}: ${e.error}`);
+    lines.push(`--   ${e.country}${e.year ? ` ${e.year}` : ''}: ${e.error}`);
   }
 }
 
-fs.writeFileSync(OUT, sqlLines.join('\n'), 'utf8');
+fs.writeFileSync(OUT_PATH, lines.join('\n'), 'utf8');
 
 console.error('');
-console.error(`✓ Done. ${unique.length} rows → ${OUT}`);
+console.error(`✓ Done. ${unique.length} rows → ${OUT_PATH}`);
 if (errors.length > 0) {
-  console.error(`⚠ ${errors.length} errors. 자세한 내용은 SQL 파일 하단 참고.`);
+  console.error(`⚠ ${errors.length} errors. SQL 파일 하단 주석 참고.`);
 }
 console.error('');
 console.error('적용:');
-console.error('  사내 Supabase 로 옮긴 뒤');
-console.error('    psql "$DATABASE_URL" -f <이 sql 파일>');
-console.error('  또는 Supabase CLI 로');
-console.error('    npx supabase db execute -f <이 sql 파일>');
+console.error('  Supabase Studio → SQL Editor 에서 위 파일 내용 복붙 → Run');
+console.error('  또는: psql "$DATABASE_URL" -f ' + OUT_PATH);
