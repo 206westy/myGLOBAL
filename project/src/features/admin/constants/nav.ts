@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Upload, FileJson, Users, Building2, Building, Boxes } from 'lucide-react';
+import { Upload, FileJson, Users, Building2, Building, Boxes, CalendarRange } from 'lucide-react';
 
 export interface AdminNavItem {
   href: string;
@@ -57,6 +57,12 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         label: 'Model',
         icon: Boxes,
         description: '제품 모델 마스터',
+      },
+      {
+        href: '/admin/holidays',
+        label: 'Holidays',
+        icon: CalendarRange,
+        description: '글로벌 공휴일 (라이브러리 + 오버라이드)',
       },
     ],
   },
