@@ -7,12 +7,14 @@ import type {
   HolidayCalendarPayload,
   HolidayCountry,
   HolidayCountryInput,
+  HolidayGoogleImport,
   HolidayOverride,
   HolidayOverrideInput,
 } from '../lib/types';
 
 const COUNTRIES = 'holiday_countries';
 const OVERRIDES = 'holiday_overrides';
+const GOOGLE_IMPORTS = 'holiday_google_imports';
 
 // ─────────────────────────────────────────────────────────────
 // holiday_countries
@@ -119,7 +121,29 @@ export async function removeHolidayOverride(id: string): Promise<void> {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 머지된 캘린더 응답: 라이브러리 + 오버라이드
+// holiday_google_imports (sync 스크립트가 SQL 로 적재)
+// ─────────────────────────────────────────────────────────────
+
+export async function listHolidayGoogleImports(
+  countryCode: string,
+  year?: number,
+): Promise<HolidayGoogleImport[]> {
+  const supabase = createServiceClient();
+  let q = supabase
+    .from(GOOGLE_IMPORTS)
+    .select('*')
+    .eq('country_code', countryCode)
+    .order('date', { ascending: true });
+  if (typeof year === 'number') {
+    q = q.gte('date', `${year}-01-01`).lte('date', `${year}-12-31`);
+  }
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []) as HolidayGoogleImport[];
+}
+
+// ─────────────────────────────────────────────────────────────
+// 머지된 캘린더 응답: library + google imports + manual overrides
 // ─────────────────────────────────────────────────────────────
 
 export async function getHolidayCalendar(
@@ -127,7 +151,16 @@ export async function getHolidayCalendar(
   year: number,
 ): Promise<HolidayCalendarPayload> {
   const baseline = computeLibraryHolidays(countryCode, year);
-  const overrides = await listHolidayOverrides(countryCode, year);
-  const holidays = mergeHolidays(baseline, overrides);
-  return { country_code: countryCode, year, holidays, overrides };
+  const [overrides, googleImports] = await Promise.all([
+    listHolidayOverrides(countryCode, year),
+    listHolidayGoogleImports(countryCode, year),
+  ]);
+  const holidays = mergeHolidays(baseline, googleImports, overrides);
+  return {
+    country_code: countryCode,
+    year,
+    holidays,
+    overrides,
+    google_imports: googleImports,
+  };
 }
