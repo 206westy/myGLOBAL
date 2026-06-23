@@ -51,11 +51,11 @@ function buildCustomerRows(meetings: VocMeeting[]): CustomerRow[] {
 
 export function CustomersPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
-  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
 
   const filter = useMemo(
-    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
-    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
+    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes],
   );
 
   const rows = useMemo(
@@ -78,7 +78,7 @@ export function CustomersPanel() {
         <p className="text-sm text-muted-foreground mt-0.5">고객사별 미팅 현황</p>
       </header>
 
-      <VocFilterBar meetings={meetings} />
+      <VocFilterBar />
 
       <div className="rounded-xl border border-outline-variant/30 bg-card shadow-sm overflow-hidden">
         {rows.length === 0 ? (

@@ -32,10 +32,10 @@ export function OverviewPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
   const qc = useQueryClient();
 
-  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
   const filter = useMemo(
-    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
-    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
+    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes],
   );
 
   const [detailM,  setDetailM]  = useState<VocMeeting | null>(null);
@@ -125,7 +125,7 @@ export function OverviewPanel() {
       </header>
 
       {/* 필터 */}
-      <VocFilterBar meetings={meetings} />
+      <VocFilterBar />
 
       {/* 통계 카드 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

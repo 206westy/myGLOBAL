@@ -6,23 +6,23 @@ import { isCompleted, isUpcoming } from './status';
 export type PeriodKey = 'all' | 'last3m' | 'last6m' | 'last1y' | 'custom';
 
 export interface FilterState {
-  businessTypes: string[]; // business_type_code[]
+  countryCode?: string | null;
+  businessTypeCode?: string | null;
+  customerCode?: string | null;
+  customerLineCode?: string | null;
   meetingTypes: string[];
   period: PeriodKey;
   customStart?: string;
   customEnd?: string;
-  customerCodes?: string[];
-  customerLineCodes?: string[];
-  countryCodes?: string[];
 }
 
 export const DEFAULT_FILTER: FilterState = {
-  businessTypes: [],
+  countryCode: null,
+  businessTypeCode: null,
+  customerCode: null,
+  customerLineCode: null,
   meetingTypes: [],
   period: 'all',
-  customerCodes: [],
-  customerLineCodes: [],
-  countryCodes: [],
 };
 
 export const PERIODS: { key: PeriodKey; label: string }[] = [
@@ -47,16 +47,12 @@ export function dateRangeOf(f: FilterState): { start?: string; end?: string } {
 
 export function filterMeetings(meetings: VocMeeting[], f: FilterState): VocMeeting[] {
   let r = Array.isArray(meetings) ? meetings : [];
-  if (f.businessTypes?.length)
-    r = r.filter((m) => f.businessTypes.includes(m.business_type_code ?? ''));
+  if (f.countryCode)      r = r.filter((m) => m.country_code       === f.countryCode);
+  if (f.businessTypeCode) r = r.filter((m) => m.business_type_code === f.businessTypeCode);
+  if (f.customerCode)     r = r.filter((m) => m.customer_code      === f.customerCode);
+  if (f.customerLineCode) r = r.filter((m) => m.customer_line_code === f.customerLineCode);
   if (f.meetingTypes?.length)
     r = r.filter((m) => f.meetingTypes.includes(m.meeting_type ?? ''));
-  if (f.customerCodes?.length)
-    r = r.filter((m) => f.customerCodes!.includes(m.customer_code ?? ''));
-  if (f.customerLineCodes?.length)
-    r = r.filter((m) => f.customerLineCodes!.includes(m.customer_line_code ?? ''));
-  if (f.countryCodes?.length)
-    r = r.filter((m) => f.countryCodes!.includes(m.country_code ?? ''));
   if (f.period !== 'all') {
     const { start, end } = dateRangeOf(f);
     if (start) r = r.filter((m) => m.meeting_date >= start);
