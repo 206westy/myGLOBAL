@@ -104,8 +104,8 @@ export function HolidaysPage() {
             </h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            라이브러리(date-holidays) 베이스라인 + 수동 오버라이드. 사내망 환경이므로
-            임시공휴일 등은 직접 등록해야 정확해집니다.
+            Google Calendar 임포트 + 수동 오버라이드. 외부망 PC 에서 sync 스크립트로
+            SQL 을 생성해 Supabase 에 적용하면 캘린더에 나타납니다.
           </p>
         </div>
         <Button onClick={openCreate}>

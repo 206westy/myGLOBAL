@@ -96,3 +96,14 @@ export async function fetchHolidayCalendar(
     `/api/holidays?country=${encodeURIComponent(country)}&year=${year}`,
   );
 }
+
+// lu_countries 룩업 — 국가 picker 옵션 소스
+export interface CountryLookupOption {
+  code: string;
+  name_ko: string | null;
+  name_en: string | null;
+}
+
+export async function fetchLookupCountries(): Promise<CountryLookupOption[]> {
+  return jsonFetch<CountryLookupOption[]>('/api/holidays/lookup/countries');
+}

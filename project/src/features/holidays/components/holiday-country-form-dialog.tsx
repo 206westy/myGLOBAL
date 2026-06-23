@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -31,13 +31,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { createHolidayCountry, updateHolidayCountry } from '../api';
+import {
+  createHolidayCountry,
+  fetchLookupCountries,
+  updateHolidayCountry,
+} from '../api';
 import {
   countryFormToInput,
   holidayCountrySchema,
   type HolidayCountryFormValues,
 } from '../lib/schema';
-import { listLibraryCountries } from '../lib/library';
 import type { HolidayCountry } from '../lib/types';
 
 interface Props {
@@ -69,7 +72,11 @@ export function HolidayCountryFormDialog({
     defaultValues: EMPTY,
   });
 
-  const libCountries = useMemo(() => listLibraryCountries(), []);
+  const { data: lookupCountries = [] } = useQuery({
+    queryKey: ['holidays-lookup-countries'],
+    queryFn: fetchLookupCountries,
+    staleTime: 5 * 60_000,
+  });
   const taken = useMemo(() => new Set(existingCodes), [existingCodes]);
 
   useEffect(() => {
@@ -118,7 +125,7 @@ export function HolidayCountryFormDialog({
         <DialogHeader>
           <DialogTitle>{isEdit ? '국가 수정' : '국가 추가'}</DialogTitle>
           <DialogDescription>
-            라이브러리(date-holidays) 지원 국가 중에서 선택합니다. ISO 3166-1 alpha-2 코드 기준.
+            lu_countries 룩업에서 선택. 등록 후 sync-google-holidays 스크립트로 데이터를 적재해야 캘린더에 표시됩니다.
           </DialogDescription>
         </DialogHeader>
 
@@ -135,8 +142,13 @@ export function HolidayCountryFormDialog({
                     onValueChange={(v) => {
                       field.onChange(v);
                       if (!form.getValues('display_name')) {
-                        const found = libCountries.find((c) => c.code === v);
-                        if (found) form.setValue('display_name', found.name);
+                        const found = lookupCountries.find((c) => c.code === v);
+                        if (found) {
+                          form.setValue(
+                            'display_name',
+                            found.name_en ?? found.name_ko ?? found.code,
+                          );
+                        }
                       }
                     }}
                     disabled={isEdit}
@@ -147,13 +159,14 @@ export function HolidayCountryFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent className="max-h-[300px]">
-                      {libCountries.map((c) => (
+                      {lookupCountries.map((c) => (
                         <SelectItem
                           key={c.code}
                           value={c.code}
                           disabled={!isEdit && taken.has(c.code)}
                         >
-                          {c.code} — {c.name}
+                          {c.code}
+                          {c.name_en ? ` — ${c.name_en}` : c.name_ko ? ` — ${c.name_ko}` : ''}
                           {!isEdit && taken.has(c.code) ? ' (등록됨)' : ''}
                         </SelectItem>
                       ))}

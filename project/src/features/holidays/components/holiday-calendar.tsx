@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Pencil, Eraser } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Pencil, Eraser, Terminal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -73,6 +73,9 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
     const prefix = `${year}-${String(month).padStart(2, '0')}-`;
     return (data?.holidays ?? []).filter((h) => h.date.startsWith(prefix));
   }, [data, year, month]);
+
+  const googleSyncMissing =
+    !!data && data.google_imports.length === 0 && data.overrides.length === 0;
 
   const stepMonth = (delta: number) => {
     let m = month + delta;
@@ -193,7 +196,6 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                       'hover:border-outline-variant hover:bg-accent/40',
                       h?.source === 'manual' && 'bg-amber-50 dark:bg-amber-900/20',
                       h?.source === 'google' && 'bg-emerald-50 dark:bg-emerald-900/20',
-                      h?.source === 'library' && 'bg-primary/5',
                     )}
                   >
                     <div
@@ -222,15 +224,28 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
             </div>
             <div className="mt-3 flex flex-wrap gap-3 border-t border-outline-variant/30 pt-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-3 w-3 rounded bg-primary/20" /> 라이브러리 기본
-              </span>
-              <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-3 w-3 rounded bg-emerald-200" /> Google 임포트
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-3 w-3 rounded bg-amber-200" /> 수동 오버라이드
               </span>
             </div>
+
+            {googleSyncMissing && (
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300/40 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200">
+                <Terminal className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">Google sync 데이터 없음</p>
+                  <p className="mt-1 text-amber-800/80 dark:text-amber-200/80">
+                    이 국가({countryCode})에 대한 holiday_google_imports 가 비어있습니다.
+                    외부망 PC 에서 sync 스크립트를 실행하고 생성된 SQL 을 Supabase 에 적용하세요.
+                  </p>
+                  <pre className="mt-2 rounded bg-amber-100/60 px-2 py-1 font-mono text-[10px] dark:bg-amber-900/40">
+                    node project/scripts/sync-google-holidays.mjs
+                  </pre>
+                </div>
+              </div>
+            )}
           </div>
 
           <aside className="rounded-xl border border-outline-variant/30 bg-card p-4">
@@ -250,7 +265,7 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium tabular-nums">{h.date}</span>
                       <Badge
-                        variant={h.source === 'library' ? 'secondary' : 'default'}
+                        variant="default"
                         className={cn(
                           'text-[10px]',
                           h.source === 'google' && 'bg-emerald-600 hover:bg-emerald-600',
@@ -260,10 +275,8 @@ export function HolidayCalendar({ countryCode, countryName }: Props) {
                           <>
                             <Pencil className="mr-1 h-3 w-3" /> override
                           </>
-                        ) : h.source === 'google' ? (
-                          'google'
                         ) : (
-                          'library'
+                          'google'
                         )}
                       </Badge>
                     </div>
