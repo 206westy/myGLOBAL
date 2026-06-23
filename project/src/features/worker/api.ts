@@ -69,3 +69,15 @@ export interface BusinessTypeOption {
 export async function fetchBusinessTypes(): Promise<BusinessTypeOption[]> {
   return jsonFetch<BusinessTypeOption[]>('/api/worker/options?kind=business_types');
 }
+
+// lu_personnel 룩업 — 이름 자동완성 + worker_id/company/company_code 자동채움 용.
+export interface LuPersonnelOption {
+  worker_id: string;
+  name: string;
+  company: string | null;
+  company_code: string | null;
+}
+
+export async function fetchLuPersonnel(): Promise<LuPersonnelOption[]> {
+  return jsonFetch<LuPersonnelOption[]>('/api/worker/options?kind=lu_personnel');
+}
