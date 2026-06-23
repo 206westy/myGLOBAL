@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +42,8 @@ import {
   updatePersonnel,
   fetchBranchOptions,
   fetchBusinessTypes,
+  fetchLuPersonnel,
+  type LuPersonnelOption,
 } from '../api';
 import type { Personnel, PersonnelInput } from '../lib/types';
 
@@ -120,6 +123,14 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
     staleTime: 5 * 60_000,
   });
 
+  // lu_personnel — 이름 자동완성용. 편집 모드에선 비활성 (이미 채워진 값 그대로 유지).
+  const { data: luPersonnel = [] } = useQuery({
+    queryKey: ['lu_personnel'],
+    queryFn: fetchLuPersonnel,
+    staleTime: 5 * 60_000,
+    enabled: !initial,
+  });
+
   // country_code 의 정렬된 고유 목록
   const countryCodes = useMemo(() => {
     const set = new Set(branchOptions.map((r) => r.country_code));
@@ -176,7 +187,31 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
           <form onSubmit={onSubmit} className="space-y-6">
             <Section title="식별">
               <TextField form={form} name="worker_id" label="사번 *" />
-              <TextField form={form} name="name" label="이름 *" />
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>이름 *</FormLabel>
+                    <FormControl>
+                      <NameAutocomplete
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        options={luPersonnel}
+                        onPick={(opt) => {
+                          form.setValue('name', opt.name, { shouldValidate: true });
+                          form.setValue('worker_id', opt.worker_id, {
+                            shouldValidate: true,
+                          });
+                          form.setValue('company', opt.company ?? '');
+                          form.setValue('company_code', opt.company_code ?? '');
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="engineer_level"
@@ -439,5 +474,83 @@ function DateField({
         </FormItem>
       )}
     />
+  );
+}
+
+// 이름 자동완성 — lu_personnel 에서 매칭되는 이름/사번을 입력 아래 드롭다운으로 표시.
+// 선택 시 onPick 호출 → 부모가 worker_id / company / company_code 자동 채움.
+// 매칭 안 되면 그냥 타이핑 한 값이 그대로 저장됨 (free text).
+function NameAutocomplete({
+  value,
+  onChange,
+  onPick,
+  options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onPick: (opt: LuPersonnelOption) => void;
+  options: LuPersonnelOption[];
+}) {
+  const [focused, setFocused] = useState(false);
+
+  const matches = useMemo(() => {
+    if (!value || value.length < 1 || options.length === 0) return [];
+    const q = value.toLowerCase();
+    return options
+      .filter(
+        (o) =>
+          o.name.toLowerCase().includes(q) ||
+          o.worker_id.toLowerCase().includes(q),
+      )
+      .slice(0, 10);
+  }, [value, options]);
+
+  // 정확히 같은 이름이 옵션에 있으면 (이미 선택했거나 그대로 일치) 드롭다운 숨김
+  const exactMatch = useMemo(
+    () => options.some((o) => o.name === value),
+    [options, value],
+  );
+
+  const showDropdown =
+    focused && matches.length > 0 && !exactMatch && options.length > 0;
+
+  return (
+    <div className="relative">
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        // blur 직후 click 이벤트가 발화하도록 잠시 지연
+        onBlur={() => setTimeout(() => setFocused(false), 150)}
+        autoComplete="off"
+      />
+      {exactMatch && (
+        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-emerald-600">
+          <Check className="h-4 w-4" />
+        </span>
+      )}
+      {showDropdown && (
+        <div className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover shadow-md">
+          {matches.map((m) => (
+            <button
+              key={m.worker_id}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onPick(m);
+                setFocused(false);
+              }}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
+            >
+              <span className="font-medium">{m.name}</span>
+              <span className="truncate text-xs text-muted-foreground">
+                {m.worker_id}
+                {m.company ? ` · ${m.company}` : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

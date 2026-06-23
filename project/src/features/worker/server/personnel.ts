@@ -139,3 +139,22 @@ export async function listBusinessTypes(): Promise<BusinessTypeOption[]> {
   if (error) throw error;
   return (data ?? []) as BusinessTypeOption[];
 }
+
+// lu_personnel 룩업 — 인원 폼 이름 필드 자동완성용.
+// 이름 입력 → worker_id / company / company_code 자동 채움.
+export interface LuPersonnelOption {
+  worker_id: string;
+  name: string;
+  company: string | null;
+  company_code: string | null;
+}
+
+export async function listLuPersonnel(): Promise<LuPersonnelOption[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from('lu_personnel')
+    .select('worker_id, name, company, company_code')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as LuPersonnelOption[];
+}

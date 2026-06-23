@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import {
   listBranchOptions,
   listBusinessTypes,
+  listLuPersonnel,
 } from '@/features/worker/server/personnel';
 
-// BFF: 인원 폼 옵션 진입점. ?kind=branches|business_types
+// BFF: 인원 폼 옵션 진입점. ?kind=branches|business_types|lu_personnel
 
 export async function GET(request: Request) {
   const kind = new URL(request.url).searchParams.get('kind');
@@ -14,6 +15,8 @@ export async function GET(request: Request) {
         return NextResponse.json(await listBranchOptions());
       case 'business_types':
         return NextResponse.json(await listBusinessTypes());
+      case 'lu_personnel':
+        return NextResponse.json(await listLuPersonnel());
       default:
         return NextResponse.json(
           { error: `알 수 없는 kind: ${kind}` },
