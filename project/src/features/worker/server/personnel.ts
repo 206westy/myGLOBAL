@@ -142,6 +142,8 @@ export async function listBusinessTypes(): Promise<BusinessTypeOption[]> {
 
 // lu_personnel 룩업 — 인원 폼 이름 필드 자동완성용.
 // 이름 입력 → worker_id / company / company_code 자동 채움.
+// company 는 company_normalizations 에 매핑이 있으면 정규화된 이름으로 치환됨
+// (예: '주식회사 에스에이엠' → 'SAM'). 매핑 없으면 lu_personnel 원본 값.
 export interface LuPersonnelOption {
   worker_id: string;
   name: string;
@@ -151,10 +153,28 @@ export interface LuPersonnelOption {
 
 export async function listLuPersonnel(): Promise<LuPersonnelOption[]> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from('lu_personnel')
-    .select('worker_id, name, company, company_code')
-    .order('name', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as LuPersonnelOption[];
+  const [personnelRes, normsRes] = await Promise.all([
+    supabase
+      .from('lu_personnel')
+      .select('worker_id, name, company, company_code')
+      .order('name', { ascending: true }),
+    supabase
+      .from('company_normalizations')
+      .select('raw_name, normalized_name'),
+  ]);
+  if (personnelRes.error) throw personnelRes.error;
+  if (normsRes.error) throw normsRes.error;
+
+  const normMap = new Map<string, string>();
+  for (const n of (normsRes.data ?? []) as {
+    raw_name: string;
+    normalized_name: string;
+  }[]) {
+    normMap.set(n.raw_name, n.normalized_name);
+  }
+
+  return ((personnelRes.data ?? []) as LuPersonnelOption[]).map((p) => ({
+    ...p,
+    company: p.company ? (normMap.get(p.company) ?? p.company) : null,
+  }));
 }
