@@ -6,6 +6,7 @@ import { OverviewPage }      from '../overview/overview-page';
 import { MaintReworkPage }   from '../rework/maint-rework-page';
 import { PlaceholderPage }   from '../placeholder/placeholder-page';
 import { WorkloadPage }      from '@/features/workload-dashboard/components/workload-page';
+import { BusinessTripsDashboard } from '@/features/business-trips/components/dashboard/business-trips-dashboard';
 
 export function ContentRouter() {
   const { activeSubTab, activeSidebarItem } = useDashboardStore();
@@ -25,6 +26,9 @@ export function ContentRouter() {
   }
   if (activeSidebarItem === 'workload') {
     return <WorkloadPage />;
+  }
+  if (activeSidebarItem === 'business-trips') {
+    return <BusinessTripsDashboard />;
   }
 
   return <PlaceholderPage name={SIDEBAR_LABELS[activeSidebarItem]} />;

@@ -14,6 +14,7 @@ export type SidebarItem =
   | 'workload'
   | 'part-life-ftfr'
   | 'live-monitoring'
+  | 'business-trips'
   | 'forecast-trend';
 export type Period = 'monthly' | 'quarterly' | 'yearly';
 export type DetailTab = 'chart' | 'detail' | 'raw-data';
