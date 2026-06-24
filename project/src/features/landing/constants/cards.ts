@@ -23,7 +23,7 @@ export const LANDING_CARDS: LandingCardData[] = [
     id: 'workspace',
     title: 'Workspace',
     subtitle: 'Automation agents that handle routine operational tasks',
-    badge: 'Agents',
+    badge: 'Agents · myJOBS · myVOC · myWORKS',
     icon: Workflow,
     href: '/workspace',
   },
