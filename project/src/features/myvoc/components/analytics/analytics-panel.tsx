@@ -128,10 +128,10 @@ function EmptyState({ message = '데이터가 없습니다.' }: { message?: stri
 
 export function AnalyticsPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
-  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
   const filter = useMemo(
-    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
-    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
+    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes],
   );
   const [activeChart, setActiveChart] = useState<ChartKey>('bt');
   const [lineZoom, setLineZoom] = useState(48);
@@ -186,7 +186,7 @@ export function AnalyticsPanel() {
       </header>
 
       {/* 필터 */}
-      <VocFilterBar meetings={meetings} />
+      <VocFilterBar />
 
       {/* 요약 통계 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

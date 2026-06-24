@@ -2,23 +2,35 @@
 
 import { create } from 'zustand';
 
-export type FilterArrayKey = 'businessTypes' | 'meetingTypes' | 'customerCodes' | 'customerLineCodes';
-
 interface VocFilterStore {
-  businessTypes: string[];
+  countryCode: string | null;
+  businessTypeCode: string | null;
+  customerCode: string | null;
+  customerLineCode: string | null;
   meetingTypes: string[];
-  customerCodes: string[];
-  customerLineCodes: string[];
-  setFilter: (key: FilterArrayKey, next: string[]) => void;
+  setCountryCode: (v: string | null) => void;
+  setBusinessTypeCode: (v: string | null) => void;
+  setCustomerCode: (v: string | null) => void;
+  setCustomerLineCode: (v: string | null) => void;
+  setMeetingTypes: (v: string[]) => void;
   clearAll: () => void;
 }
 
 export const useVocFilterStore = create<VocFilterStore>((set) => ({
-  businessTypes: [],
+  countryCode: null,
+  businessTypeCode: null,
+  customerCode: null,
+  customerLineCode: null,
   meetingTypes: [],
-  customerCodes: [],
-  customerLineCodes: [],
-  setFilter: (key, next) => set({ [key]: next }),
+  setCountryCode: (v) =>
+    set({ countryCode: v, businessTypeCode: null, customerCode: null, customerLineCode: null }),
+  setBusinessTypeCode: (v) =>
+    set({ businessTypeCode: v, customerCode: null, customerLineCode: null }),
+  setCustomerCode: (v) =>
+    set({ customerCode: v, customerLineCode: null }),
+  setCustomerLineCode: (v) =>
+    set({ customerLineCode: v }),
+  setMeetingTypes: (v) => set({ meetingTypes: v }),
   clearAll: () =>
-    set({ businessTypes: [], meetingTypes: [], customerCodes: [], customerLineCodes: [] }),
+    set({ countryCode: null, businessTypeCode: null, customerCode: null, customerLineCode: null, meetingTypes: [] }),
 }));

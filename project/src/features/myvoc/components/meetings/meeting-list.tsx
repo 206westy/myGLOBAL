@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, Fragment, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -82,16 +82,18 @@ async function exportExcel(meetings: VocMeeting[]) {
 
 export function MeetingList() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: meetings = [], isLoading } = useMeetings();
   const qc = useQueryClient();
   const del = useDeleteMeeting();
   const upd = useUpdateMeeting();
 
-  const [tab, setTab] = useState<'upcoming' | 'completed'>('upcoming');
-  const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
+  const initialTab = searchParams.get('tab') === 'completed' ? 'completed' : 'upcoming';
+  const [tab, setTab] = useState<'upcoming' | 'completed'>(initialTab);
+  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
   const filter = useMemo(
-    () => ({ ...DEFAULT_FILTER, businessTypes, meetingTypes, customerCodes, customerLineCodes }),
-    [businessTypes, meetingTypes, customerCodes, customerLineCodes],
+    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
+    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes],
   );
   const [keyword, setKeyword] = useState('');
 
@@ -200,7 +202,7 @@ export function MeetingList() {
       </header>
 
       {/* 필터 */}
-      <VocFilterBar meetings={meetings} />
+      <VocFilterBar />
 
       {/* 탭 */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'upcoming' | 'completed')}>
