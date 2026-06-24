@@ -5,7 +5,6 @@ export type TcodeKey =
   | "ZCSR0140D"
   | "ZCSR0100"
   | "ZCSR0150"
-  | "ZSDR0030D"
   | "ZSDR0040D"
 
 export type ImportPhase =

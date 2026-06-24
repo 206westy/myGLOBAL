@@ -19,7 +19,6 @@ myATHENA3 의 데이터 적재 소스 정리. SAP `mySERVICE` 에서 추출한 C
 | 4 | `ZCSR0140D.csv` | `ZCSR0140D` | 작업 이력 — 태스크별 작업자 로그 | `service_tasks` | 최신 월 |
 | 5 | `ZCSR0100.csv` | `ZCSR0100` | 오더 내 파트 교체/사용 이력 | `part_usage` | 과거 **3개월** |
 | 6 | `ZCSR0150.csv` | `ZCSR0150` | 설비 월별 가동 정보 | `equipment_monthly_metrics` | 매월 **전체** |
-| 7 | `ZSDR0030D.csv` | `ZSDR0030D` | 해외 FCST (연간) | `sales_forecast_intl` | 매달(잘 안 바뀜) |
 | 8 | `ZSDR0040D.csv` | `ZSDR0040D` | 국내 FCST (롤링) | `sales_forecast_domestic` | 매달 |
 
 ### 주의 포인트

@@ -17,7 +17,6 @@ const TCODE_CSV_MAP: Record<TcodeKey, { file: string; label: string }> = {
   ZCSR0140D: { file: "Database/SAP/ZCSR0140D.csv", label: "태스크상세" },
   ZCSR0100: { file: "Database/SAP/ZCSR0100.csv", label: "파트사용이력" },
   ZCSR0150: { file: "Database/SAP/ZCSR0150.csv", label: "월별가동이력" },
-  ZSDR0030D: { file: "Database/SAP/ZSDR0030D.csv", label: "해외FCST" },
   ZSDR0040D: { file: "Database/SAP/ZSDR0040D.csv", label: "국내FCST" },
 }
 
