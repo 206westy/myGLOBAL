@@ -1,8 +1,8 @@
 'use client';
 
 import type {
-  CompanyNormalization,
   CompanyNormalizationInput,
+  CompanyNormalizationSaveResult,
   CompanyRow,
 } from './lib/types';
 
@@ -31,8 +31,8 @@ export async function fetchCompanyRows(): Promise<CompanyRow[]> {
 
 export async function saveCompanyNormalization(
   input: CompanyNormalizationInput,
-): Promise<CompanyNormalization> {
-  return jsonFetch<CompanyNormalization>('/api/company/normalizations', {
+): Promise<CompanyNormalizationSaveResult> {
+  return jsonFetch<CompanyNormalizationSaveResult>('/api/company/normalizations', {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify(input),

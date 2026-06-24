@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import type {
   CompanyNormalization,
   CompanyNormalizationInput,
+  CompanyNormalizationSaveResult,
   CompanyRow,
 } from '../lib/types';
 
@@ -65,11 +66,15 @@ export async function listCompanyRows(): Promise<CompanyRow[]> {
 // company_normalizations CRUD
 // ─────────────────────────────────────────────────────────────
 
-// upsert by raw_name (PK)
+// upsert by raw_name (PK) + 같은 raw 값을 가진 personnel.company 도 함께 정규화.
+// → admin 이 매핑을 추가하자마자 기존 인원 마스터에 반영됨.
+// 수동으로 다른 값으로 편집된 personnel 행은 WHERE 조건에서 빠져나가 보호됨.
 export async function upsertCompanyNormalization(
   input: CompanyNormalizationInput,
-): Promise<CompanyNormalization> {
+): Promise<CompanyNormalizationSaveResult> {
   const supabase = createServiceClient();
+
+  // 1) 매핑 upsert
   const { data, error } = await supabase
     .from(TABLE)
     .upsert(
@@ -83,7 +88,24 @@ export async function upsertCompanyNormalization(
     .select()
     .single();
   if (error) throw error;
-  return data as CompanyNormalization;
+
+  // 2) personnel 일괄 갱신. raw_name 과 정확히 일치하는 company 만 대상.
+  //    (이미 정규화 값이거나 admin 이 수동 편집한 행은 안 건드림.)
+  let updatedCount = 0;
+  if (input.raw_name !== input.normalized_name) {
+    const { data: updRows, error: updErr } = await supabase
+      .from('personnel')
+      .update({ company: input.normalized_name })
+      .eq('company', input.raw_name)
+      .select('id');
+    if (updErr) throw updErr;
+    updatedCount = (updRows ?? []).length;
+  }
+
+  return {
+    normalization: data as CompanyNormalization,
+    personnel_updated: updatedCount,
+  };
 }
 
 export async function removeCompanyNormalization(rawName: string): Promise<void> {

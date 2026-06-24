@@ -72,14 +72,24 @@ export function CompanyPage() {
   const saveMutation = useMutation({
     mutationFn: (input: { raw_name: string; normalized_name: string }) =>
       saveCompanyNormalization(input),
-    onSuccess: (_, vars) => {
+    onSuccess: (result, vars) => {
       qc.invalidateQueries({ queryKey: ['company-rows'] });
+      // 기존 personnel.company 갱신이 함께 일어났으므로 인원 페이지/자동완성 캐시도 무효화
+      qc.invalidateQueries({ queryKey: ['personnel'] });
+      qc.invalidateQueries({ queryKey: ['lu_personnel'] });
       setDrafts((d) => {
         const next = { ...d };
         delete next[vars.raw_name];
         return next;
       });
-      toast({ title: '저장 완료', description: vars.raw_name });
+      const updated = result.personnel_updated;
+      toast({
+        title: '저장 완료',
+        description:
+          updated > 0
+            ? `${vars.raw_name} → ${vars.normalized_name} · 인원 ${updated}명 자동 갱신`
+            : vars.raw_name,
+      });
     },
     onError: (e: unknown) => {
       toast({
