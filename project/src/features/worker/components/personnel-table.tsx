@@ -38,7 +38,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
         r.worker_id,
         r.name,
         r.company,
-        r.branch,
+        r.branches?.join(' '),
         r.country_code,
         r.subsidiary,
         r.divisions?.join(' '),
@@ -138,7 +138,22 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                         '-'
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{r.branch ?? '-'}</TableCell>
+                    <TableCell>
+                      {r.branches && r.branches.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {r.branches.map((b) => (
+                            <span
+                              key={b}
+                              className="rounded bg-secondary px-1.5 py-0.5 text-xs whitespace-nowrap"
+                            >
+                              {b}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        '-'
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">{r.job ?? '-'}</TableCell>
                     <TableCell className="whitespace-nowrap text-xs tabular-nums">{r.hire_date ?? '-'}</TableCell>
                     <TableCell className="whitespace-nowrap text-xs tabular-nums">{r.quit_date ?? '-'}</TableCell>
