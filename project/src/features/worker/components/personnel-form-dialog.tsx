@@ -53,10 +53,15 @@ interface Props {
   initial?: Personnel | null;
 }
 
-// 부서 (subsidiary) 선택지 — PE1~PE12, GB1~GB4
+// 부서 (subsidiary) 선택지 — 신규 표준 코드 + SAP 임포트 기존 코드
 const SUBSIDIARY_OPTIONS: string[] = [
-  ...Array.from({ length: 12 }, (_, i) => `PE${i + 1}`),
-  ...Array.from({ length: 4 }, (_, i) => `GB${i + 1}`),
+  ...Array.from({ length: 12 }, (_, i) => `PE${i + 1}`),  // PE1~PE12
+  ...Array.from({ length: 4 }, (_, i) => `GB${i + 1}`),   // GB1~GB4
+  // SAP 인사 마스터(ZCSR0210) 에서 들어온 기존 부서 코드 — 신규 입력에도 사용 가능
+  'PEE G',
+  'PEE1 G',
+  'PEE2 G',
+  'HR G',
 ];
 
 const EMPTY: PersonnelFormValues = {
