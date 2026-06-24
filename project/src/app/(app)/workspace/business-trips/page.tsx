@@ -1,12 +1,32 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Plane, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AddTripDialog } from '@/features/business-trips/components/add-trip-dialog';
+import { fetchBusinessTrips } from '@/features/business-trips/api';
+import { TripFormDialog } from '@/features/business-trips/components/trip-form-dialog';
+import { TripsTable } from '@/features/business-trips/components/trips-table';
+import type { BusinessTrip } from '@/features/business-trips/lib/types';
 
 export default function WorkspaceBusinessTripsPage() {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<BusinessTrip | null>(null);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['business-trips'],
+    queryFn: fetchBusinessTrips,
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setOpen(true);
+  };
+
+  const openEdit = (row: BusinessTrip) => {
+    setEditing(row);
+    setOpen(true);
+  };
 
   return (
     <div className="space-y-6 p-6">
@@ -22,18 +42,25 @@ export default function WorkspaceBusinessTripsPage() {
             Business Trip Management. Linked to the personnel master.
           </p>
         </div>
-        <Button onClick={() => setOpen(true)}>
+        <Button onClick={openCreate}>
           <Plus className="mr-1.5 h-4 w-4" />
           Add Trip
         </Button>
       </header>
 
-      <div className="rounded-xl border border-dashed border-outline-variant/40 bg-card p-12 text-center text-sm text-muted-foreground">
-        List, calendar and other views will be added later. Use the &quot;Add Trip&quot;
-        button at the top right to enter data.
-      </div>
+      {isLoading ? (
+        <div className="rounded-xl border border-outline-variant/30 bg-card p-12 text-center text-sm text-muted-foreground">
+          Loading...
+        </div>
+      ) : error ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+          {error instanceof Error ? error.message : 'Failed to load trips'}
+        </div>
+      ) : (
+        <TripsTable rows={data ?? []} onEdit={openEdit} />
+      )}
 
-      <AddTripDialog open={open} onOpenChange={setOpen} />
+      <TripFormDialog open={open} onOpenChange={setOpen} initial={editing} />
     </div>
   );
 }
