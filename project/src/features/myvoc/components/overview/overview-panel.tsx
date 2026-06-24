@@ -29,7 +29,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { MEETINGS_KEY } from '../../hooks/use-meetings';
 
 export function OverviewPanel() {
-  const { data: meetings = [], isLoading } = useMeetings();
+  const { data: meetings = [], isLoading, isError, error } = useMeetings();
   const qc = useQueryClient();
 
   const { businessTypes, meetingTypes, customerCodes, customerLineCodes } = useVocFilterStore();
@@ -104,6 +104,15 @@ export function OverviewPanel() {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
         로딩 중...
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 gap-2">
+        <p className="text-sm font-medium text-destructive">데이터를 불러올 수 없습니다.</p>
+        <p className="text-xs text-muted-foreground">{(error as Error)?.message ?? '서버 연결을 확인해 주세요.'}</p>
       </div>
     );
   }
