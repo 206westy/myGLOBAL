@@ -124,11 +124,11 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     <TableCell className="whitespace-nowrap">{r.subsidiary ?? '-'}</TableCell>
                     <TableCell>
                       {r.divisions && r.divisions.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="grid grid-cols-2 gap-1">
                           {r.divisions.map((d) => (
                             <span
                               key={d}
-                              className="rounded bg-secondary px-1.5 py-0.5 text-xs"
+                              className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-center text-xs font-semibold text-primary"
                             >
                               {d}
                             </span>
@@ -140,11 +140,11 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     </TableCell>
                     <TableCell>
                       {r.branches && r.branches.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="grid grid-cols-2 gap-1">
                           {r.branches.map((b) => (
                             <span
                               key={b}
-                              className="rounded bg-secondary px-1.5 py-0.5 text-xs whitespace-nowrap"
+                              className="whitespace-nowrap rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-center text-xs font-semibold text-primary"
                             >
                               {b}
                             </span>
