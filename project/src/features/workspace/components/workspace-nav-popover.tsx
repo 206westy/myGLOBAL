@@ -3,8 +3,9 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { WORKSPACE_APPS } from '../constants/app-registry';
+import { WORKSPACE_APPS, WORKSPACE_APPS_SORTED } from '../constants/app-registry';
 
 interface Props {
   tabIcon: React.ComponentType<{ className?: string }>;
@@ -19,10 +20,11 @@ export function WorkspaceNavPopover({ tabIcon: Icon, tabLabel }: Props) {
 
   const isActive = pathname.startsWith('/workspace');
 
-  // 현재 진입한 앱
+  // 현재 진입한 앱 (외부 앱은 pathname 매칭 대상 X)
   const activeApp = WORKSPACE_APPS.find(
-    (a) => a.href !== '/workspace' && pathname.startsWith(a.href),
+    (a) => !a.external && a.href !== '/workspace' && pathname.startsWith(a.href),
   );
+  void activeApp; // 추후 활성 앱 표기에 사용
 
   function handleMouseEnter() {
     if (leaveTimer.current) clearTimeout(leaveTimer.current);
@@ -65,21 +67,12 @@ export function WorkspaceNavPopover({ tabIcon: Icon, tabLabel }: Props) {
             <p className="px-2 pb-1 pt-1 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
               Workspace 앱
             </p>
-            {WORKSPACE_APPS.map((app) => {
+            {WORKSPACE_APPS_SORTED.map((app) => {
               const AppIcon = app.icon;
-              const isAppActive = pathname.startsWith(app.href);
-              return (
-                <Link
-                  key={app.id}
-                  href={app.href}
-                  onClick={() => setOpen(false)}
-                  className={cn(
-                    'flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors',
-                    isAppActive
-                      ? 'bg-primary-fixed text-on-primary-fixed-variant'
-                      : 'hover:bg-surface-container-low text-foreground',
-                  )}
-                >
+              const isAppActive = !app.external && pathname.startsWith(app.href);
+
+              const itemBody = (
+                <>
                   <div
                     className={cn(
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white',
@@ -99,6 +92,38 @@ export function WorkspaceNavPopover({ tabIcon: Icon, tabLabel }: Props) {
                       사용 중
                     </span>
                   )}
+                  {app.external && (
+                    <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  )}
+                </>
+              );
+
+              const itemCls = cn(
+                'flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors',
+                isAppActive
+                  ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                  : 'hover:bg-surface-container-low text-foreground',
+              );
+
+              return app.external ? (
+                <a
+                  key={app.id}
+                  href={app.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className={itemCls}
+                >
+                  {itemBody}
+                </a>
+              ) : (
+                <Link
+                  key={app.id}
+                  href={app.href}
+                  onClick={() => setOpen(false)}
+                  className={itemCls}
+                >
+                  {itemBody}
                 </Link>
               );
             })}
