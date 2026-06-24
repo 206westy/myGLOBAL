@@ -9,6 +9,7 @@ import {
   Package,
   Briefcase,
   Activity,
+  Plane,
   TrendingUp,
   Zap,
   Settings,
@@ -48,6 +49,7 @@ export const SIDEBAR_ITEMS: SidebarItemDef[] = [
   { id: 'workload',           label: 'Workload',          icon: Briefcase,       group: 'kpi-index' },
   { id: 'part-life-ftfr',     label: 'Part Life / FTFR',  icon: Zap,             group: 'kpi-index' },
   { id: 'live-monitoring',    label: 'Live Monitoring',   icon: Activity,        group: 'live-analysis' },
+  { id: 'business-trips',     label: 'Business Trips',    icon: Plane,           group: 'live-analysis' },
   { id: 'forecast-trend',     label: 'Forecast Trend',    icon: TrendingUp,      group: 'forecast' },
 ];
 
@@ -73,5 +75,6 @@ export const SIDEBAR_LABELS: Record<SidebarItem, string> = {
   'workload':          'Workload',
   'part-life-ftfr':    'Part Life / FTFR',
   'live-monitoring':   'Live Monitoring',
+  'business-trips':    'Business Trips',
   'forecast-trend':    'Forecast Trend',
 };
