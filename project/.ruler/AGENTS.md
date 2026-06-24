@@ -160,6 +160,14 @@ use following libraries for specific functionalities:
 - do not run supabase locally
 - store migration query for `.sql` file. in /supabase/migrations/
 
+## Documentation Sync (API / DB) — 필수
+
+- API 설계, DB 스키마 설계·마이그레이션을 **진행하기 전과 후**에는 **항상** 아래 두 문서를 최신으로 반영(업데이트)한다. 코드/마이그레이션만 바꾸고 문서를 빠뜨리지 말 것.
+  - `doc/data_csv.md` — 데이터 소스(SAP CSV)·임포트 대상 테이블·T-code 매핑·업서트(중복 방지) 키·룩업 추출 규칙.
+  - `doc/db-schema.md` — 전체 스키마(D0/D1/D2 계층), ERD, 키/제약, RPC 목록, 마이그레이션 이력.
+- 데이터 계층: **D0**=임포트 raw 적재 팩트, **D1**=임포트 시 자동 생성 룩업, **D2**=룩업 참조·CRUD 커스텀/비즈니스 테이블.
+- 두 문서는 레포 루트 `doc/` 에 있다(`project/` 아님).
+
 ## Package Manager
 
 - use npm as package manager.

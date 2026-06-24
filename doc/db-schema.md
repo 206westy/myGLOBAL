@@ -1,30 +1,62 @@
 # myATHENA3 Database Schema
 
 > 로컬 Supabase(`127.0.0.1:54322`) 실제 스키마 기준. 행 수는 현재 로컬 DB snapshot 값이며 환경마다 다를 수 있다.
-> 갱신: 2026-06-08 (`feature/db-schema-update` 브랜치, 실 DB 인트로스펙션 반영).
+> 갱신: 2026-06-24 (D0/D1/D2 계층 분류 반영, `sales_forecast_intl` 폐기·`content_hash` 식별 반영).
 
-## 한눈에 보기
+## 데이터 계층 (D0 / D1 / D2)
 
-| 구분 | 테이블 | 비고 |
-|------|--------|------|
-| 룩업(차원) | `lu_*` 22개 | SAP 임포트 시 자동 추출/업서트 |
-| 코어 SAP 팩트 | `equipment`, `service_orders`, `service_tasks`, `part_usage`, `equipment_monthly_metrics`, `sales_forecast_intl`, `sales_forecast_domestic` | CSV 임포트 대상 |
-| 관리자 마스터 | `branches`, `personnel`, `personnel_divisions` | UI(`/admin/*`) 로 CRUD, SAP 임포트 아님 |
-| 지식베이스 | `ccb_documents` | CCB JSONL 임포트 + pgvector 임베딩 검색 |
-| VOC | `voc_meetings`, `voc_meeting_attachments` | 고객 미팅 관리, Storage 첨부 |
-| 시스템/지원 | `users`, `import_logs` | |
-| 머티리얼라이즈드 뷰 | `mv_equipment_monthly_summary`, `mv_monthly_part_stats` | 임포트 후 자동 refresh |
+테이블을 **데이터 출처·생애주기** 기준 3계층으로 나눈다.
 
-> **폐기 이력**: Strategy/CIP 인프라(테이블 15개·MV `mv_cip_dashboard`·뷰 `v_action_queue*`)는 `20260522000001_drop_strategy_infra.sql` 에서 전량 drop 되었다. 공유 인프라와 `ccb_documents` 는 유지.
+- **D0 — Raw 임포트 팩트**: SAP CSV 를 `/admin/import` 로 올리면 변환 없이 그대로 업서트되는 팩트 테이블. 사용자가 직접 수정하지 않는다(임포트가 곧 진실).
+- **D1 — 임포트 파생 룩업(차원)**: 임포트 시 D0 CSV 의 코드/이름 컬럼에서 **자동 추출·업서트**되는 `lu_*` 룩업, 또는 임포트 훅으로 자동 적재되는 룩업. 코드↔명칭 차원.
+- **D2 — 커스텀/비즈니스 테이블**: D1 룩업을 **참조·조회**하면서 앱/관리자 UI 의 비즈니스 로직으로 **CRUD** 하는 테이블. 임포트 대상이 아니다.
+
+### D0 — Raw 임포트 팩트 (6) — CSV → upsert
+| 테이블 | T-code | 업서트 키 | 비고 |
+|--------|--------|-----------|------|
+| `equipment` | ZCSR0010 | `equip_no` | 설비 마스터 |
+| `service_orders` | ZCSR0070D(_INSTALL/_MAINT) | `order_no` | 오더 헤더(유니크) |
+| `service_tasks` | ZCSR0140D | `content_hash` | 작업자×시간대 로그(작은 자연키 없음) |
+| `part_usage` | ZCSR0100 | `content_hash` | 오더별 파트 다행 |
+| `equipment_monthly_metrics` | ZCSR0150 | `(sap_equip_no, year_month, division)` NULLS NOT DISTINCT | unpivot |
+| `sales_forecast_domestic` | ZSDR0040D | `(wo, production_lot, plan_version)` | 국내 FCST |
+
+### D1 — 임포트 파생 룩업 (`lu_*` 23) — 차원
+| 종류 | 테이블 |
+|------|--------|
+| 자동 추출(20) | `lu_countries` `lu_business_types` `lu_platforms` `lu_segments` `lu_models` `lu_customers` `lu_customer_lines` `lu_work_centers` `lu_sales_modes` `lu_act_types` `lu_cost_types` `lu_warranty_codes` `lu_priorities` `lu_defect_codes` `lu_cause_codes` `lu_order_types` `lu_task_codes` `lu_damage_codes` `lu_activity_codes` `lu_material_groups` |
+| 임포트 훅 자동 적재 | `lu_personnel` (ZCSR0140D 임포트 시 작업자 자동 populate, 기존 행은 빈 값만 backfill) |
+| 수동 시드 | `lu_part_groups` (CIP/CONTROLLER… 20행, 임포트 추출 아님) |
+| orphan(미사용) | `lu_wo_types` (0행 → 정리 대상) |
+
+> D1 룩업은 모두 `code` PK. 임포트 시 `on conflict (code) do update set name=…` 으로 명칭만 최신화되어 중복이 생기지 않는다.
+
+### D2 — 커스텀/비즈니스 테이블 — D1 룩업 참조 + CRUD
+| 테이블 | 용도 / 관리 화면 | 참조 D1 룩업 |
+|--------|------------------|--------------|
+| `personnel`, `personnel_divisions` | 인력 마스터 (`/admin/worker`) | `lu_business_types`(부서) |
+| `branches` | 브랜치 매핑 (`/admin/branch`) | `lu_countries` |
+| `company_normalizations` | 회사명 정규화 매핑 | (lu_personnel 보조) |
+| `voc_meetings`, `voc_meeting_attachments` | VOC 미팅 (Storage 첨부) | `lu_customers`·`lu_customer_lines`·`lu_countries`·`lu_business_types` |
+| `ccb_documents` | CCB 지식베이스 (JSONL 임포트 + pgvector) | (loose 배열 매칭) |
+| `holiday_countries`, `holiday_overrides`, `holiday_google_imports` | 글로벌 공휴일 (라이브러리 + DB 오버라이드) | `lu_countries` |
+
+### 시스템 / 지원 · MV
+| 구분 | 테이블 |
+|------|--------|
+| 시스템 | `users`(인증), `import_logs`(임포트 이력) |
+| 머티리얼라이즈드 뷰 | `mv_equipment_monthly_summary`, `mv_monthly_part_stats` (임포트 후 자동 refresh) |
+
+> **폐기 이력**: Strategy/CIP 인프라(테이블 15·MV `mv_cip_dashboard`·뷰 `v_action_queue*`)는 `20260522000001_drop_strategy_infra.sql` 에서 전량 drop. `sales_forecast_intl`(ZSDR0030D)은 `20260624000003` 에서 drop(미사용).
 >
-> ⚠️ **정리 후보 (orphan)** — 아래 "Orphan / 정리 대상" 섹션 참고: `sla_definitions` 테이블, `lu_wo_types` 테이블, `get_cip_timeline()` / `get_or_create_rollout_for_cip()` 함수.
+> ⚠️ **정리 후보 (orphan)**: `sla_definitions`(0행), `lu_wo_types`(0행), `get_cip_timeline()` / `get_or_create_rollout_for_cip()` 함수. (아래 "Orphan / 정리 대상" 참고)
 
 ## ER Diagram
 
 ```mermaid
 erDiagram
     %% ============================================================
-    %% LOOKUP TABLES (Dimension) — 22개
+    %% D1 — 임포트 파생 룩업 (lu_* 23, Dimension)
     %% ============================================================
     lu_countries {
         text code PK
@@ -132,7 +164,7 @@ erDiagram
     lu_customer_lines }o--|| lu_customers : customer_code
 
     %% ============================================================
-    %% CORE SAP FACT TABLES
+    %% D0 — Raw 임포트 팩트 (CSV → upsert)
     %% ============================================================
     equipment {
         uuid id PK
@@ -189,7 +221,8 @@ erDiagram
 
     service_tasks {
         uuid id PK
-        text order_no "logical, 472,086 rows"
+        text content_hash UK "md5, 266,240 rows"
+        text order_no "logical"
         text task_no
         text task_code FK
         text worker_id "logical → personnel"
@@ -210,7 +243,8 @@ erDiagram
 
     part_usage {
         uuid id PK
-        text order_no "logical, 114,182 rows"
+        text content_hash UK "md5, 66,677 rows"
+        text order_no "logical"
         text part_no
         text task_no
         text location_code
@@ -234,20 +268,6 @@ erDiagram
         text model_code "denormalized"
         text country_code "denormalized"
         text customer_line_code "denormalized"
-    }
-
-    sales_forecast_intl {
-        uuid id PK
-        text wo_planned "554 rows"
-        text customer_code
-        text customer_line_code
-        text model_code
-        text business_type_code
-        int planned_qty
-        numeric planned_price
-        text currency
-        text shipping_plan_ym
-        int pm_count
     }
 
     sales_forecast_domestic {
@@ -303,7 +323,7 @@ erDiagram
     service_tasks }o..|| personnel : "worker_id (logical)"
 
     %% ============================================================
-    %% ADMIN-MANAGED MASTER TABLES
+    %% D2 — 커스텀/비즈니스 (D1 룩업 참조 + CRUD)
     %% ============================================================
     personnel {
         bigint id PK
@@ -434,14 +454,16 @@ erDiagram
 ### Primary / Unique keys
 - `equipment` — UK `equip_no`
 - `service_orders` — UK `order_no`
-- `service_tasks` — UK `(order_no, task_no, worker_id, record_date)`
-- `part_usage` — UK `(order_no, part_no, task_no, location_code, usage_date, part_path)`
-- `equipment_monthly_metrics` — UK `(sap_equip_no, year_month, division)`
+- `service_tasks` — UK `content_hash` (전 업무컬럼 md5, `service_task_content_hash()`)
+- `part_usage` — UK `content_hash` (전 업무컬럼 md5, `part_usage_content_hash()`)
+- `equipment_monthly_metrics` — UK `(sap_equip_no, year_month, division)` **NULLS NOT DISTINCT**
 - `personnel` — UK `worker_id`
 - `personnel_divisions` — PK 복합 `(personnel_id, division_code)`
 - `ccb_documents` — UK `ccb_no`
 
 이 UK 들이 임포트 RPC 의 `ON CONFLICT` 업서트 키로 사용된다.
+
+> **`service_tasks` / `part_usage` 의 content_hash 식별 (2026-06-24)**: 두 테이블은 같은 오더에 작업자×시간대 / 파트별로 여러 행이 정상이고, `record_date` 등 후보 키에 NULL 이 섞여(특히 `service_tasks.record_date` 100% NULL) 작은 자연키로 행을 유일하게 구별할 수 없다. 그래서 행 전체 업무컬럼(메타 `id`/`imported_at`/`updated_at`/`content_hash` 제외)을 결정적으로 정규화한 `md5` 를 `content_hash` 평컬럼에 저장하고 유니크 인덱스를 건다. RPC 는 `ON CONFLICT(content_hash) DO NOTHING` → **완전 동일 행 재임포트 시 0건(멱등)**, 같은 슬롯의 서로 다른 행은 모두 보존. 나머지 자연키 테이블은 `DO UPDATE … WHERE 대상 IS DISTINCT FROM excluded` no-op 가드로 변경분만 UPDATE 한다.
 
 ### 참조 무결성 동작
 - `branches.country_code`, `voc_meetings.*_code` → lu_* : `ON UPDATE CASCADE ON DELETE SET NULL` (룩업에 없는 코드 허용)
@@ -485,7 +507,6 @@ flowchart LR
 | `upsert_service_tasks_batch(jsonb)` | service_tasks |
 | `upsert_part_usage_batch(jsonb)` | part_usage |
 | `upsert_equipment_monthly_metrics_batch(jsonb)` | equipment_monthly_metrics |
-| `upsert_sales_forecast_intl_batch(jsonb)` | sales_forecast_intl |
 | `upsert_sales_forecast_domestic_batch(jsonb)` | sales_forecast_domestic |
 | `upsert_branches_batch(jsonb)` | branches |
 | `upsert_ccb_documents_batch(jsonb)` | ccb_documents |
@@ -532,18 +553,16 @@ flowchart TD
         F4[ZCSR0140D]
         F5[ZCSR0100]
         F6[ZCSR0150]
-        F8[ZSDR0030D]
         F9[ZSDR0040D]
     end
 
     subgraph DB["PostgreSQL (Supabase)"]
         T1[equipment 4,568]
         T2[service_orders 46,957]
-        T3[service_tasks 472,086]
-        T4[part_usage 114,182]
+        T3[service_tasks 266,240]
+        T4[part_usage 66,677]
         T5[equipment_monthly_metrics 574,050]
-        T7[sales_forecast_intl 554]
-        T8[sales_forecast_domestic 459]
+        T8[sales_forecast_domestic 1,104]
         LU[22 Lookup Tables]
     end
 
@@ -562,7 +581,6 @@ flowchart TD
     F4 --> T3
     F5 --> T4
     F6 --> T5
-    F8 --> T7
     F9 --> T8
     F1 -. lookup 추출 .-> LU
     F2 -. lookup 추출 .-> LU
@@ -572,6 +590,8 @@ flowchart TD
 
 ## Recent migrations
 
+- **2026-06-24** `content_hash_dedup` / `natural_key_noop_guards` / `drop_sales_forecast_intl` — 임포트 중복 적재 해결. `service_tasks`·`part_usage` 를 `content_hash`(전 업무컬럼 md5) 식별로 전환(기존 중복 정리·`ON CONFLICT(content_hash) DO NOTHING`). 자연키 테이블은 `DO UPDATE … WHERE IS DISTINCT FROM` no-op 가드로 멱등화, `equipment_monthly_metrics` 인덱스 `NULLS NOT DISTINCT`. 미사용 `sales_forecast_intl`(ZSDR0030D) 테이블·RPC·임포트 탭 제거.
+- **2026-06-23** `create_lu_personnel` / `lu_personnel_import_hook` / `holidays` — `lu_personnel` d1 룩업 추가, `upsert_service_tasks_batch` 에 작업자 자동 적재 훅. 글로벌 공휴일 관리.
 - **2026-05-19** `add_branch_id_phase1~3` — (이후 Strategy 폐기로 관련 컬럼/뷰 일부 정리됨)
 - **2026-05-20** `drop_employees_table` — `employees` + `upsert_employees_batch` 폐기. `personnel` + `/admin/worker` 가 대체. BRANCH 임포트도 제거(`/admin/branch` 로 관리).
 - **2026-05-21** `lu_models_business_type_fk` — `lu_models.business_type_code → lu_business_types` FK + 임포트 추출 추가.
