@@ -10,7 +10,7 @@ export interface BusinessTrip {
   company: string | null;
   level: number | null;
   group_code: string | null;
-  model_name: string | null;
+  model_name: string[];
   gsr_no: string | null;
   remark: string | null;
   start_date: string;     // YYYY-MM-DD

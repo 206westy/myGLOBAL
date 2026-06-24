@@ -10,8 +10,18 @@ import type {
 const TABLE = 'business_trips';
 
 // ─────────────────────────────────────────────────────────────
-// business_trips CRUD (V1: insert 만)
+// business_trips CRUD
 // ─────────────────────────────────────────────────────────────
+
+export async function listBusinessTrips(): Promise<BusinessTrip[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('*')
+    .order('start_date', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as BusinessTrip[];
+}
 
 export async function insertBusinessTrip(
   input: BusinessTripInput,
@@ -26,10 +36,50 @@ export async function insertBusinessTrip(
   return data as BusinessTrip;
 }
 
+export async function patchBusinessTrip(
+  id: string,
+  input: Partial<BusinessTripInput>,
+): Promise<BusinessTrip> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .update(input)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as BusinessTrip;
+}
+
+export async function removeBusinessTrip(id: string): Promise<void> {
+  const supabase = createServiceClient();
+  const { error } = await supabase.from(TABLE).delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ─────────────────────────────────────────────────────────────
 // 인원 picker — personnel + personnel_branches 조인
 // 이름 자동완성에 필요한 최소 컬럼만 반환.
 // ─────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────
+// lu_models 룩업 — 출장 폼의 ModelPicker (business_type 별 cascading)
+// ─────────────────────────────────────────────────────────────
+
+export interface ModelLookupOption {
+  name: string;
+  business_type_code: string | null;
+}
+
+export async function listModelLookup(): Promise<ModelLookupOption[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from('lu_models')
+    .select('name, business_type_code')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as ModelLookupOption[];
+}
 
 export async function listPersonnelForPicker(): Promise<PersonnelPickerOption[]> {
   const supabase = createServiceClient();

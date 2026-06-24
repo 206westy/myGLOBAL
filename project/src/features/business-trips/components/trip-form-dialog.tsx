@@ -39,12 +39,20 @@ import {
   formToInput,
   type BusinessTripFormValues,
 } from '../lib/schema';
-import { createBusinessTrip, fetchPersonnelPicker } from '../api';
-import type { PersonnelPickerOption } from '../lib/types';
+import {
+  createBusinessTrip,
+  fetchModelLookup,
+  fetchPersonnelPicker,
+  updateBusinessTrip,
+  type ModelLookupOption,
+} from '../api';
+import type { BusinessTrip, PersonnelPickerOption } from '../lib/types';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** edit mode: 기존 trip 전달 시 update, 없으면 create */
+  initial?: BusinessTrip | null;
 }
 
 const EMPTY: BusinessTripFormValues = {
@@ -57,14 +65,34 @@ const EMPTY: BusinessTripFormValues = {
   company: '',
   level: '',
   group_code: '',
-  model_name: '',
+  model_name: [],
   gsr_no: '',
   remark: '',
   start_date: '',
   end_date: '',
 };
 
-export function AddTripDialog({ open, onOpenChange }: Props) {
+function tripToForm(t: BusinessTrip): BusinessTripFormValues {
+  return {
+    personnel_id: t.personnel_id,
+    name_snapshot: t.name_snapshot,
+    source_country_code: t.source_country_code ?? '',
+    source_branch: t.source_branch ?? [],
+    target_country_code: t.target_country_code ?? '',
+    target_branch: t.target_branch ?? [],
+    company: t.company ?? '',
+    level: t.level != null ? String(t.level) : '',
+    group_code: t.group_code ?? '',
+    model_name: t.model_name ?? [],
+    gsr_no: t.gsr_no ?? '',
+    remark: t.remark ?? '',
+    start_date: t.start_date,
+    end_date: t.end_date,
+  };
+}
+
+export function TripFormDialog({ open, onOpenChange, initial }: Props) {
+  const isEdit = !!initial;
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -77,12 +105,20 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
     queryKey: ['business-trips-personnel-picker'],
     queryFn: fetchPersonnelPicker,
     staleTime: 5 * 60_000,
+    enabled: !isEdit, // 편집 모드에선 picker 불필요
   });
 
   // branches 테이블 — source/target branch select 옵션 소스 (worker 폼 API 재사용)
   const { data: branchOptions = [] } = useQuery({
     queryKey: ['branch-options'],
     queryFn: fetchBranchOptions,
+    staleTime: 5 * 60_000,
+  });
+
+  // lu_models 룩업 — ModelPicker 옵션 소스
+  const { data: modelOptions = [] } = useQuery({
+    queryKey: ['business-trips-model-lookup'],
+    queryFn: fetchModelLookup,
     staleTime: 5 * 60_000,
   });
 
@@ -109,8 +145,10 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
   }, [branchOptions, watchedTargetCountry]);
 
   useEffect(() => {
-    if (open) form.reset(EMPTY);
-  }, [open, form]);
+    if (open) {
+      form.reset(initial ? tripToForm(initial) : EMPTY);
+    }
+  }, [open, initial, form]);
 
   const handlePickPersonnel = (p: PersonnelPickerOption) => {
     form.setValue('personnel_id', p.personnel_id, { shouldValidate: true });
@@ -127,15 +165,22 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
     form.setValue('source_branch', p.branches);
   };
 
-  // personnel 이 선택된 상태 — 자동 채움 필드를 잠금
-  const personnelLocked = (form.watch('personnel_id') ?? 0) > 0;
+  // 자동 채움 필드 잠금: 추가 모드에선 personnel 선택 직후, 편집 모드에선 항상.
+  // snapshot 값은 trip 시점의 사실이라 임의 수정 금지 — personnel 마스터에서 관리.
+  const personnelLocked =
+    isEdit || (form.watch('personnel_id') ?? 0) > 0;
 
   const mutation = useMutation({
-    mutationFn: (values: BusinessTripFormValues) =>
-      createBusinessTrip(formToInput(values)),
+    mutationFn: async (values: BusinessTripFormValues) => {
+      const input = formToInput(values);
+      if (isEdit && initial) {
+        return updateBusinessTrip(initial.id, input);
+      }
+      return createBusinessTrip(input);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['business-trips'] });
-      toast({ title: 'Trip added' });
+      toast({ title: isEdit ? 'Trip updated' : 'Trip added' });
       onOpenChange(false);
     },
     onError: (e: unknown) => {
@@ -153,10 +198,11 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Trip</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit Trip' : 'Add Trip'}</DialogTitle>
           <DialogDescription>
-            Select a personnel from the picker to auto-fill company, country and
-            branch. Auto-filled fields are locked — edit the name to unlock.
+            {isEdit
+              ? 'Edit this trip record. Personnel cannot be changed — delete and re-add to reassign.'
+              : 'Select a personnel from the picker to auto-fill company, country and branch. Auto-filled fields are locked — edit the name to unlock.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -170,16 +216,24 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
                   <FormItem className="sm:col-span-2">
                     <FormLabel>Name *</FormLabel>
                     <FormControl>
-                      <PersonnelAutocomplete
-                        value={field.value}
-                        onChange={(v) => {
-                          field.onChange(v);
-                          // 이름 수동 편집 시 personnel_id 무효화
-                          form.setValue('personnel_id', 0);
-                        }}
-                        options={personnelOptions}
-                        onPick={handlePickPersonnel}
-                      />
+                      {isEdit ? (
+                        <Input
+                          {...field}
+                          value={field.value ?? ''}
+                          onChange={(e) => field.onChange(e.target.value)}
+                        />
+                      ) : (
+                        <PersonnelAutocomplete
+                          value={field.value}
+                          onChange={(v) => {
+                            field.onChange(v);
+                            // 이름 수동 편집 시 personnel_id 무효화
+                            form.setValue('personnel_id', 0);
+                          }}
+                          options={personnelOptions}
+                          onPick={handlePickPersonnel}
+                        />
+                      )}
                     </FormControl>
                     <FormMessage />
                     {form.formState.errors.personnel_id && (
@@ -266,7 +320,23 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
                 label="Group"
                 disabled={personnelLocked}
               />
-              <TextField form={form} name="model_name" label="Model Name" />
+              <FormField
+                control={form.control}
+                name="model_name"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2">
+                    <FormLabel>Model Name</FormLabel>
+                    <FormControl>
+                      <ModelPicker
+                        value={(field.value as string[]) ?? []}
+                        onChange={field.onChange}
+                        options={modelOptions}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <TextField form={form} name="gsr_no" label="GSR No" />
             </Section>
 
@@ -304,7 +374,7 @@ export function AddTripDialog({ open, onOpenChange }: Props) {
                 Cancel
               </Button>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? 'Saving...' : 'Add'}
+                {mutation.isPending ? 'Saving...' : isEdit ? 'Update' : 'Add'}
               </Button>
             </DialogFooter>
           </form>
@@ -488,6 +558,78 @@ function BranchMultiSelect({
         );
       }}
     />
+  );
+}
+
+// 모델 선택기 — business_type_code 1개 선택 → 해당 BT 의 model name 다중 선택.
+// 다른 BT 로 전환해서 모델 누적 가능. 이미 선택된 항목은 BT 와 무관하게 chip 으로 노출.
+function ModelPicker({
+  value,
+  onChange,
+  options,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  options: ModelLookupOption[];
+}) {
+  const [businessType, setBusinessType] = useState<string>('');
+
+  const businessTypes = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of options) {
+      if (o.business_type_code) set.add(o.business_type_code);
+    }
+    return Array.from(set).sort();
+  }, [options]);
+
+  // 선택된 BT 의 모델 + 현재 폼에 선택된 모델 (BT 와 무관) 합쳐서 옵션 구성
+  const multiOptions = useMemo(() => {
+    const names = new Set<string>();
+    if (businessType) {
+      for (const o of options) {
+        if (o.business_type_code === businessType) names.add(o.name);
+      }
+    }
+    for (const v of value) names.add(v);
+    return Array.from(names)
+      .sort()
+      .map((n) => ({ value: n, label: n }));
+  }, [options, businessType, value]);
+
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-[140px_1fr] gap-2">
+        <Select
+          value={businessType || '__none__'}
+          onValueChange={(v) => setBusinessType(v === '__none__' ? '' : v)}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Business Type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Pick BT</SelectItem>
+            {businessTypes.map((bt) => (
+              <SelectItem key={bt} value={bt}>
+                {bt}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <MultiSelect
+          options={multiOptions}
+          value={value}
+          onChange={onChange}
+          placeholder={
+            businessType ? `Select ${businessType} models` : 'Pick a Business Type first'
+          }
+          searchPlaceholder="Search model..."
+          disabled={!businessType && value.length === 0}
+        />
+      </div>
+      <p className="text-[10px] text-muted-foreground">
+        Pick a Business Type first, then select model names. Switch BT to add models from other types.
+      </p>
+    </div>
   );
 }
 
