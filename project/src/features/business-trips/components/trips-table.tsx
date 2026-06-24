@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { useToast } from '@/hooks/use-toast';
 import { deleteBusinessTrip } from '../api';
@@ -48,6 +49,7 @@ export function TripsTable({ rows, onEdit }: Props) {
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [sort, setSort] = useState<SortState>({ key: 'start_date', dir: 'desc' });
+  const [confirmTarget, setConfirmTarget] = useState<BusinessTrip | null>(null);
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -105,6 +107,7 @@ export function TripsTable({ rows, onEdit }: Props) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['business-trips'] });
       toast({ title: 'Trip deleted' });
+      setConfirmTarget(null);
     },
     onError: (e: unknown) => {
       toast({
@@ -237,15 +240,7 @@ export function TripsTable({ rows, onEdit }: Props) {
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-destructive hover:text-destructive"
-                        onClick={() => {
-                          if (
-                            confirm(
-                              `Delete trip:\n${r.name_snapshot}\n${r.start_date} ~ ${r.end_date}\n\nThis cannot be undone.`,
-                            )
-                          ) {
-                            del.mutate(r.id);
-                          }
-                        }}
+                        onClick={() => setConfirmTarget(r)}
                         disabled={del.isPending}
                         aria-label="Delete"
                       >
@@ -271,6 +266,25 @@ export function TripsTable({ rows, onEdit }: Props) {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!confirmTarget}
+        onOpenChange={(o) => {
+          if (!o) setConfirmTarget(null);
+        }}
+        title="Delete trip?"
+        description={
+          confirmTarget
+            ? `${confirmTarget.name_snapshot}\n${confirmTarget.start_date} ~ ${confirmTarget.end_date}\n\nThis cannot be undone.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        variant="destructive"
+        pending={del.isPending}
+        onConfirm={() => {
+          if (confirmTarget) del.mutate(confirmTarget.id);
+        }}
+      />
     </div>
   );
 }
