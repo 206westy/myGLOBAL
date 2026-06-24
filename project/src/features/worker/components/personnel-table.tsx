@@ -38,7 +38,7 @@ export function PersonnelTable({ rows, onEdit }: Props) {
         r.worker_id,
         r.name,
         r.company,
-        r.branch,
+        r.branches?.join(' '),
         r.country_code,
         r.subsidiary,
         r.divisions?.join(' '),
@@ -85,25 +85,25 @@ export function PersonnelTable({ rows, onEdit }: Props) {
 
       <div className="rounded-xl border border-outline-variant/30 bg-card overflow-hidden">
         <div className="overflow-x-auto">
-          <Table>
+          <Table className="w-auto min-w-full">
             <TableHeader>
               <TableRow>
-                <TableHead>사번</TableHead>
-                <TableHead>이름</TableHead>
-                <TableHead className="text-right">레벨</TableHead>
-                <TableHead>회사</TableHead>
-                <TableHead>국가</TableHead>
-                <TableHead>부서</TableHead>
-                <TableHead>Division</TableHead>
-                <TableHead>브랜치</TableHead>
-                <TableHead>직무</TableHead>
-                <TableHead>입사일</TableHead>
-                <TableHead>퇴사일</TableHead>
-                <TableHead>멀티모델 1</TableHead>
-                <TableHead>멀티모델 2</TableHead>
-                <TableHead>멀티모델 3</TableHead>
-                <TableHead>멀티모델 4</TableHead>
-                <TableHead className="w-[100px] text-right">액션</TableHead>
+                <TableHead className="whitespace-nowrap">사번</TableHead>
+                <TableHead className="whitespace-nowrap">이름</TableHead>
+                <TableHead className="whitespace-nowrap text-right">레벨</TableHead>
+                <TableHead className="whitespace-nowrap">회사</TableHead>
+                <TableHead className="whitespace-nowrap">국가</TableHead>
+                <TableHead className="whitespace-nowrap">부서</TableHead>
+                <TableHead className="whitespace-nowrap">Division</TableHead>
+                <TableHead className="whitespace-nowrap">브랜치</TableHead>
+                <TableHead className="whitespace-nowrap">직무</TableHead>
+                <TableHead className="whitespace-nowrap">입사일</TableHead>
+                <TableHead className="whitespace-nowrap">퇴사일</TableHead>
+                <TableHead className="whitespace-nowrap">멀티모델 1</TableHead>
+                <TableHead className="whitespace-nowrap">멀티모델 2</TableHead>
+                <TableHead className="whitespace-nowrap">멀티모델 3</TableHead>
+                <TableHead className="whitespace-nowrap">멀티모델 4</TableHead>
+                <TableHead className="w-[100px] whitespace-nowrap text-right">액션</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,12 +116,12 @@ export function PersonnelTable({ rows, onEdit }: Props) {
               ) : (
                 paged.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs">{r.worker_id}</TableCell>
-                    <TableCell className="font-medium">{r.name}</TableCell>
-                    <TableCell className="text-right">{r.engineer_level ?? '-'}</TableCell>
-                    <TableCell>{r.company ?? '-'}</TableCell>
-                    <TableCell>{r.country_code ?? '-'}</TableCell>
-                    <TableCell>{r.subsidiary ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap font-mono text-xs">{r.worker_id}</TableCell>
+                    <TableCell className="whitespace-nowrap font-medium">{r.name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.engineer_level ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap">{r.company ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap">{r.country_code ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap">{r.subsidiary ?? '-'}</TableCell>
                     <TableCell>
                       {r.divisions && r.divisions.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
@@ -138,14 +138,29 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                         '-'
                       )}
                     </TableCell>
-                    <TableCell>{r.branch ?? '-'}</TableCell>
-                    <TableCell>{r.job ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.hire_date ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.quit_date ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.first_multi_model ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.second_multi_model ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.third_multi_model ?? '-'}</TableCell>
-                    <TableCell className="text-xs">{r.fourth_multi_model ?? '-'}</TableCell>
+                    <TableCell>
+                      {r.branches && r.branches.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {r.branches.map((b) => (
+                            <span
+                              key={b}
+                              className="rounded bg-secondary px-1.5 py-0.5 text-xs whitespace-nowrap"
+                            >
+                              {b}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        '-'
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{r.job ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums">{r.hire_date ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums">{r.quit_date ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{r.first_multi_model ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{r.second_multi_model ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{r.third_multi_model ?? '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{r.fourth_multi_model ?? '-'}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <Button

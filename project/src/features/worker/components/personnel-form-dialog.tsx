@@ -53,6 +53,12 @@ interface Props {
   initial?: Personnel | null;
 }
 
+// 부서 (subsidiary) 선택지 — PE1~PE12, GB1~GB4
+const SUBSIDIARY_OPTIONS: string[] = [
+  ...Array.from({ length: 12 }, (_, i) => `PE${i + 1}`),
+  ...Array.from({ length: 4 }, (_, i) => `GB${i + 1}`),
+];
+
 const EMPTY: PersonnelFormValues = {
   worker_id: '',
   name: '',
@@ -64,7 +70,7 @@ const EMPTY: PersonnelFormValues = {
   country_code: '',
   subsidiary: '',
   divisions: [],
-  branch: '',
+  branches: [],
   job: '',
   first_multi_model: '',
   first_multi_level_start: '',
@@ -88,7 +94,7 @@ function toForm(p: Personnel): PersonnelFormValues {
     country_code: p.country_code ?? '',
     subsidiary: p.subsidiary ?? '',
     divisions: p.divisions ?? [],
-    branch: p.branch ?? '',
+    branches: p.branches ?? [],
     job: p.job ?? '',
     first_multi_model: p.first_multi_model ?? '',
     first_multi_level_start: p.first_multi_level_start ?? '',
@@ -276,7 +282,39 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
                   </FormItem>
                 )}
               />
-              <TextField form={form} name="subsidiary" label="부서" />
+              <FormField
+                control={form.control}
+                name="subsidiary"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>부서</FormLabel>
+                    <Select
+                      value={field.value || '__none__'}
+                      onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="__none__">선택 안함</SelectItem>
+                        {field.value && !SUBSIDIARY_OPTIONS.includes(field.value) && (
+                          <SelectItem value={field.value}>
+                            {field.value} (기존)
+                          </SelectItem>
+                        )}
+                        {SUBSIDIARY_OPTIONS.map((opt) => (
+                          <SelectItem key={opt} value={opt}>
+                            {opt}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="divisions"
@@ -301,34 +339,32 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
               />
               <FormField
                 control={form.control}
-                name="branch"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>브랜치</FormLabel>
-                    <Select
-                      value={field.value || '__none__'}
-                      onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
-                    >
+                name="branches"
+                render={({ field }) => {
+                  const selected = field.value ?? [];
+                  // 옵션은 country 로 필터된 office 들 + 이미 선택된 값 중 옵션에 없는 것(legacy)
+                  const optionSet = new Set<string>(branchOffices);
+                  for (const v of selected) optionSet.add(v);
+                  const options = Array.from(optionSet).sort();
+                  return (
+                    <FormItem>
+                      <FormLabel>브랜치</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="선택" />
-                        </SelectTrigger>
+                        <MultiSelect
+                          options={options.map((office) => ({
+                            value: office,
+                            label: office,
+                          }))}
+                          value={selected}
+                          onChange={field.onChange}
+                          placeholder="브랜치 선택 (복수 가능)"
+                          searchPlaceholder="브랜치 검색..."
+                        />
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="__none__">선택 안함</SelectItem>
-                        {field.value && !branchOffices.includes(field.value) && (
-                          <SelectItem value={field.value}>{field.value} (기존)</SelectItem>
-                        )}
-                        {branchOffices.map((office) => (
-                          <SelectItem key={office} value={office}>
-                            {office}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
               <FormField
                 control={form.control}

@@ -6,42 +6,48 @@ import type { Personnel, PersonnelInput } from '../lib/types';
 // BE 계층: personnel(+personnel_divisions) 접근을 여기서만 소유한다.
 
 const TABLE = 'personnel';
-const JOIN_TABLE = 'personnel_divisions';
+const DIVISIONS_JOIN = 'personnel_divisions';
+const BRANCHES_JOIN = 'personnel_branches';
 
-// JOIN 으로 personnel + personnel_divisions 를 한 번에 가져와 divisions: string[] 평탄화.
+// JOIN 으로 personnel + personnel_divisions + personnel_branches 를 한 번에
+// 가져와 divisions / branches 를 string[] 로 평탄화.
 export async function listPersonnel(): Promise<Personnel[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from(TABLE)
-    .select('*, personnel_divisions(division_code)')
+    .select(
+      '*, personnel_divisions(division_code), personnel_branches(branch_office)',
+    )
     .order('worker_id', { ascending: true });
   if (error) throw error;
-  type Row = Omit<Personnel, 'divisions'> & {
+  type Row = Omit<Personnel, 'divisions' | 'branches'> & {
     personnel_divisions: { division_code: string }[] | null;
+    personnel_branches: { branch_office: string }[] | null;
   };
   return ((data ?? []) as Row[]).map((r) => {
-    const { personnel_divisions, ...rest } = r;
+    const { personnel_divisions, personnel_branches, ...rest } = r;
     return {
       ...rest,
       divisions: (personnel_divisions ?? []).map((d) => d.division_code),
+      branches: (personnel_branches ?? []).map((b) => b.branch_office),
     } as Personnel;
   });
 }
 
-// personnel 본행 insert 후 divisions 매핑 insert.
+// personnel 본행 insert 후 divisions / branches 매핑 insert.
 // 트랜잭션 보장은 admin 도구 + 5행 마스터 특성상 생략 (실패 시 사용자 재시도).
 export async function insertPersonnel(input: PersonnelInput): Promise<Personnel> {
   const supabase = createServiceClient();
-  const { divisions, ...rest } = input;
+  const { divisions, branches, ...rest } = input;
   const { data, error } = await supabase
     .from(TABLE)
     .insert(rest)
     .select()
     .single();
   if (error) throw error;
-  const created = data as Omit<Personnel, 'divisions'>;
+  const created = data as Omit<Personnel, 'divisions' | 'branches'>;
   if (divisions && divisions.length > 0) {
-    const { error: divErr } = await supabase.from(JOIN_TABLE).insert(
+    const { error: divErr } = await supabase.from(DIVISIONS_JOIN).insert(
       divisions.map((code) => ({
         personnel_id: created.id,
         division_code: code,
@@ -49,17 +55,30 @@ export async function insertPersonnel(input: PersonnelInput): Promise<Personnel>
     );
     if (divErr) throw divErr;
   }
-  return { ...created, divisions: divisions ?? [] };
+  if (branches && branches.length > 0) {
+    const { error: brErr } = await supabase.from(BRANCHES_JOIN).insert(
+      branches.map((office) => ({
+        personnel_id: created.id,
+        branch_office: office,
+      })),
+    );
+    if (brErr) throw brErr;
+  }
+  return {
+    ...created,
+    divisions: divisions ?? [],
+    branches: branches ?? [],
+  };
 }
 
-// 본행 update 후 personnel_divisions 를 (delete-all + reinsert) 패턴으로 동기화.
-// 멤버 수가 작아 비용 무시 가능, 코드 단순성 우선.
+// 본행 update 후 personnel_divisions / personnel_branches 를 (delete-all + reinsert)
+// 패턴으로 동기화. 멤버 수가 작아 비용 무시 가능, 코드 단순성 우선.
 export async function patchPersonnel(
   id: number,
   input: Partial<PersonnelInput>,
 ): Promise<Personnel> {
   const supabase = createServiceClient();
-  const { divisions, ...rest } = input;
+  const { divisions, branches, ...rest } = input;
   const { data, error } = await supabase
     .from(TABLE)
     .update(rest)
@@ -67,15 +86,16 @@ export async function patchPersonnel(
     .select()
     .single();
   if (error) throw error;
-  const updated = data as Omit<Personnel, 'divisions'>;
+  const updated = data as Omit<Personnel, 'divisions' | 'branches'>;
+
   if (divisions !== undefined) {
     const { error: delErr } = await supabase
-      .from(JOIN_TABLE)
+      .from(DIVISIONS_JOIN)
       .delete()
       .eq('personnel_id', id);
     if (delErr) throw delErr;
     if (divisions.length > 0) {
-      const { error: insErr } = await supabase.from(JOIN_TABLE).insert(
+      const { error: insErr } = await supabase.from(DIVISIONS_JOIN).insert(
         divisions.map((code) => ({
           personnel_id: id,
           division_code: code,
@@ -84,12 +104,34 @@ export async function patchPersonnel(
       if (insErr) throw insErr;
     }
   }
-  return { ...updated, divisions: divisions ?? [] };
+
+  if (branches !== undefined) {
+    const { error: delErr } = await supabase
+      .from(BRANCHES_JOIN)
+      .delete()
+      .eq('personnel_id', id);
+    if (delErr) throw delErr;
+    if (branches.length > 0) {
+      const { error: insErr } = await supabase.from(BRANCHES_JOIN).insert(
+        branches.map((office) => ({
+          personnel_id: id,
+          branch_office: office,
+        })),
+      );
+      if (insErr) throw insErr;
+    }
+  }
+
+  return {
+    ...updated,
+    divisions: divisions ?? [],
+    branches: branches ?? [],
+  };
 }
 
 export async function removePersonnel(id: number): Promise<void> {
   const supabase = createServiceClient();
-  // personnel_divisions 는 ON DELETE CASCADE 로 자동 정리됨.
+  // personnel_divisions / personnel_branches 는 ON DELETE CASCADE 로 자동 정리됨.
   const { error } = await supabase.from(TABLE).delete().eq('id', id);
   if (error) throw error;
 }
@@ -142,6 +184,8 @@ export async function listBusinessTypes(): Promise<BusinessTypeOption[]> {
 
 // lu_personnel 룩업 — 인원 폼 이름 필드 자동완성용.
 // 이름 입력 → worker_id / company / company_code 자동 채움.
+// company 는 company_normalizations 에 매핑이 있으면 정규화된 이름으로 치환됨
+// (예: '주식회사 에스에이엠' → 'SAM'). 매핑 없으면 lu_personnel 원본 값.
 export interface LuPersonnelOption {
   worker_id: string;
   name: string;
@@ -151,10 +195,28 @@ export interface LuPersonnelOption {
 
 export async function listLuPersonnel(): Promise<LuPersonnelOption[]> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from('lu_personnel')
-    .select('worker_id, name, company, company_code')
-    .order('name', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as LuPersonnelOption[];
+  const [personnelRes, normsRes] = await Promise.all([
+    supabase
+      .from('lu_personnel')
+      .select('worker_id, name, company, company_code')
+      .order('name', { ascending: true }),
+    supabase
+      .from('company_normalizations')
+      .select('raw_name, normalized_name'),
+  ]);
+  if (personnelRes.error) throw personnelRes.error;
+  if (normsRes.error) throw normsRes.error;
+
+  const normMap = new Map<string, string>();
+  for (const n of (normsRes.data ?? []) as {
+    raw_name: string;
+    normalized_name: string;
+  }[]) {
+    normMap.set(n.raw_name, n.normalized_name);
+  }
+
+  return ((personnelRes.data ?? []) as LuPersonnelOption[]).map((p) => ({
+    ...p,
+    company: p.company ? (normMap.get(p.company) ?? p.company) : null,
+  }));
 }
