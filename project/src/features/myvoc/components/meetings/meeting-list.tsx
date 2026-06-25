@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Paperclip, Download, ChevronDown, ChevronUp } from 'lucide-react';
+import { Paperclip, Download, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +42,22 @@ function formatMonth(ym: string) {
   }
 }
 
+function fmtDate(d: string) {
+  try { return format(new Date(d), 'yyyy.MM.dd'); } catch { return d; }
+}
+
+function todayStr() {
+  return format(new Date(), 'yyyy-MM-dd');
+}
+
+function daysFromToday(dateStr: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(dateStr);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
 function groupByMonth(meetings: VocMeeting[]) {
   const groups: { month: string; items: VocMeeting[] }[] = [];
   for (const m of meetings) {
@@ -51,6 +67,31 @@ function groupByMonth(meetings: VocMeeting[]) {
     else groups.push({ month: key, items: [m] });
   }
   return groups;
+}
+
+function OverdueBadge({ dateStr }: { dateStr: string }) {
+  const d = Math.abs(daysFromToday(dateStr));
+  return (
+    <span className="ml-2 inline-flex items-center rounded-full bg-white border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+      {d}일 지남
+    </span>
+  );
+}
+
+function ProximityBadge({ dateStr }: { dateStr: string }) {
+  const d = daysFromToday(dateStr);
+  if (d >= 0 && d <= 6) {
+    const label = d === 0 ? '오늘' : d === 1 ? '내일' : `${d}일 후`;
+    return (
+      <span className="ml-2 inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+        {label}
+      </span>
+    );
+  }
+  if (d >= 7 && d <= 13) {
+    return <span className="ml-2 text-[11px] font-medium text-muted-foreground">다음 주</span>;
+  }
+  return null;
 }
 
 // Excel 내보내기 (xlsx 동적 import)
@@ -131,13 +172,30 @@ export function MeetingList() {
 
   const seriesMap = useMemo(() => buildSeriesMap(meetings), [meetings]);
 
+  const today = todayStr();
+
   const upcoming = useMemo(
-    () =>
-      base
-        .filter((m) => isUpcoming(m.status))
-        .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)),
+    () => base.filter((m) => isUpcoming(m.status)),
     [base],
   );
+
+  const overdue = useMemo(
+    () =>
+      upcoming
+        .filter((m) => m.meeting_date.slice(0, 10) < today)
+        .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)),
+    [upcoming, today],
+  );
+
+  const future = useMemo(
+    () =>
+      upcoming
+        .filter((m) => m.meeting_date.slice(0, 10) >= today)
+        .sort((a, b) => a.meeting_date.localeCompare(b.meeting_date)),
+    [upcoming, today],
+  );
+
+  const futureByMonth = useMemo(() => groupByMonth(future), [future]);
 
   const completed = useMemo(
     () =>
@@ -167,9 +225,10 @@ export function MeetingList() {
     }
     setFollowUpSeed({
       series_id:          sid,
+      country_code:       src.country_code,
+      business_type_code: src.business_type_code,
       customer_code:      src.customer_code,
       customer_line_code: src.customer_line_code,
-      business_type_code: src.business_type_code,
       customer_contact:   src.customer_contact,
       title:              src.title,
       meeting_type:       '후속 미팅',
@@ -243,6 +302,7 @@ export function MeetingList() {
                   <TableRow>
                     <TableHead>날짜</TableHead>
                     <TableHead>고객사</TableHead>
+                    <TableHead>국적</TableHead>
                     <TableHead>제목</TableHead>
                     <TableHead>BT</TableHead>
                     <TableHead>미팅 종류</TableHead>
@@ -252,32 +312,42 @@ export function MeetingList() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {groupByMonth(upcoming).map(({ month, items }) => (
-                    <Fragment key={month}>
+
+                  {/* ── 지난 예정 섹션 (date < today) ── */}
+                  {overdue.length > 0 && (
+                    <Fragment key="__overdue__">
                       <TableRow>
-                        <TableCell
-                          colSpan={8}
-                          className="bg-muted/60 py-2.5 px-4 font-bold text-sm text-foreground"
-                        >
-                          {formatMonth(month)}
-                          <span className="ml-2 text-xs text-muted-foreground font-normal">{items.length}건</span>
+                        <TableCell colSpan={9} className="bg-amber-50 border-y border-amber-200 px-4 py-2.5">
+                          <span className="text-sm font-bold text-amber-700 inline-flex items-center gap-1.5">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            지난 예정
+                          </span>
+                          <span className="text-xs text-amber-600 font-medium ml-2">{overdue.length}건 · 미처리</span>
                         </TableCell>
                       </TableRow>
-                      {items.map((m) => {
+                      {overdue.map((m) => {
                         const si = seriesMap.get(m.id);
                         const hasAttach = !!m.attachments?.length;
                         const expanded = expandedIds.has(m.id);
+                        const hasResult = !!(m.result || m.action_items);
                         return (
                           <Fragment key={m.id}>
                             <TableRow
-                              className="cursor-pointer hover:bg-surface-container-low"
+                              className="bg-amber-50 border-l-[3px] border-l-amber-500 hover:bg-amber-100/60 cursor-pointer transition-colors"
+                              onClick={() => { setSelected(m); setShowDetail(true); }}
                             >
-                              <TableCell className="whitespace-nowrap text-muted-foreground">{m.meeting_date}</TableCell>
-                              <TableCell className="font-medium">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                <span className="inline-flex items-center flex-wrap gap-1">
+                                  {fmtDate(m.meeting_date)}
+                                  <OverdueBadge dateStr={m.meeting_date} />
+                                </span>
+                              </TableCell>
+                              <TableCell className="font-medium text-gray-900">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_name ?? m.country_code ?? '-'}</TableCell>
                               <TableCell>
                                 <button
                                   className="text-left text-foreground hover:text-primary"
-                                  onClick={() => { setSelected(m); setShowDetail(true); }}
+                                  onClick={(e) => { e.stopPropagation(); setSelected(m); setShowDetail(true); }}
                                 >
                                   {si && (
                                     <span className="mr-1 rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
@@ -289,7 +359,7 @@ export function MeetingList() {
                                 {hasAttach && (
                                   <button
                                     className="ml-1.5 text-xs text-muted-foreground hover:text-primary"
-                                    onClick={() => toggle(m.id)}
+                                    onClick={(e) => { e.stopPropagation(); toggle(m.id); }}
                                   >
                                     <Paperclip className="inline h-3.5 w-3.5 mr-0.5" />
                                     {m.attachments!.length}
@@ -297,58 +367,134 @@ export function MeetingList() {
                                   </button>
                                 )}
                               </TableCell>
-                              <TableCell className="text-muted-foreground text-sm">
-                                {m.business_type_name ?? m.business_type_code ?? '-'}
-                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
                               <TableCell className="text-muted-foreground">{m.meeting_type ?? '-'}</TableCell>
                               <TableCell className="text-muted-foreground">{m.created_by ?? '-'}</TableCell>
                               <TableCell>
-                                <span
-                                  className={cn(
-                                    'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                                    STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground',
-                                  )}
-                                >
+                                <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground')}>
                                   {STATUS_LABEL[m.status] ?? m.status}
                                 </span>
                               </TableCell>
-                              <TableCell>
+                              <TableCell onClick={(e) => e.stopPropagation()}>
                                 <div className="flex gap-1">
+                                  <Button variant="ghost" size="sm" onClick={() => { setSelected(m); setShowEdit(true); }}>수정</Button>
                                   <Button
-                                    variant="ghost"
+                                    variant={hasResult ? 'ghost' : 'outline'}
                                     size="sm"
-                                    onClick={() => { setSelected(m); setShowEdit(true); }}
+                                    onClick={() => { setSelected(m); setResultMode(hasResult ? 'edit' : 'create'); setShowResult(true); }}
                                   >
-                                    수정
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                      setSelected(m);
-                                      setResultMode('create');
-                                      setShowResult(true);
-                                    }}
-                                  >
-                                    결과 입력
+                                    {hasResult ? '결과 수정' : '결과 입력'}
                                   </Button>
                                 </div>
                               </TableCell>
                             </TableRow>
                             {expanded && hasAttach && (
-                              <TableRow key={`${m.id}-attach`} className="bg-surface-container-low/50">
-                                <TableCell colSpan={8} className="py-2 px-8">
+                              <TableRow className="bg-amber-50/50">
+                                <TableCell colSpan={9} className="py-2 px-8">
                                   <div className="flex flex-wrap gap-3">
                                     {m.attachments!.map((a) => (
-                                      <a
-                                        key={a.id}
-                                        href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/voc-attachments/${a.file_path}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-1 text-xs text-primary hover:underline"
-                                      >
-                                        <Paperclip className="h-3 w-3" />
-                                        {a.file_name}
+                                      <a key={a.id} href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/voc-attachments/${a.file_path}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-primary hover:underline">
+                                        <Paperclip className="h-3 w-3" />{a.file_name}
+                                      </a>
+                                    ))}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </Fragment>
+                  )}
+
+                  {/* ── 다가오는 미팅 구분선 ── */}
+                  {overdue.length > 0 && future.length > 0 && (
+                    <TableRow>
+                      <TableCell colSpan={9} className="bg-muted/40 border-y border-outline-variant/30 px-4 py-2">
+                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">다가오는 미팅</span>
+                      </TableCell>
+                    </TableRow>
+                  )}
+
+                  {/* ── 다가오는 미팅 (date >= today, 월별 오름차순) ── */}
+                  {futureByMonth.map(({ month, items }) => (
+                    <Fragment key={month}>
+                      <TableRow>
+                        <TableCell colSpan={9} className="bg-muted/60 border-y border-outline-variant/20 py-2.5 px-4 font-bold text-sm text-foreground">
+                          {formatMonth(month)}
+                          <span className="ml-2 text-xs text-muted-foreground font-normal">{items.length}건</span>
+                        </TableCell>
+                      </TableRow>
+                      {items.map((m) => {
+                        const si = seriesMap.get(m.id);
+                        const hasAttach = !!m.attachments?.length;
+                        const expanded = expandedIds.has(m.id);
+                        const hasResult = !!(m.result || m.action_items);
+                        return (
+                          <Fragment key={m.id}>
+                            <TableRow
+                              className="hover:bg-surface-container-low cursor-pointer transition-colors"
+                              onClick={() => { setSelected(m); setShowDetail(true); }}
+                            >
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                <span className="inline-flex items-center flex-wrap gap-1">
+                                  {fmtDate(m.meeting_date)}
+                                  <ProximityBadge dateStr={m.meeting_date} />
+                                </span>
+                              </TableCell>
+                              <TableCell className="font-medium">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_name ?? m.country_code ?? '-'}</TableCell>
+                              <TableCell>
+                                <button
+                                  className="text-left text-foreground hover:text-primary"
+                                  onClick={(e) => { e.stopPropagation(); setSelected(m); setShowDetail(true); }}
+                                >
+                                  {si && (
+                                    <span className="mr-1 rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
+                                      {si.seq}차
+                                    </span>
+                                  )}
+                                  {m.title}
+                                </button>
+                                {hasAttach && (
+                                  <button
+                                    className="ml-1.5 text-xs text-muted-foreground hover:text-primary"
+                                    onClick={(e) => { e.stopPropagation(); toggle(m.id); }}
+                                  >
+                                    <Paperclip className="inline h-3.5 w-3.5 mr-0.5" />
+                                    {m.attachments!.length}
+                                    {expanded ? <ChevronUp className="inline h-3 w-3" /> : <ChevronDown className="inline h-3 w-3" />}
+                                  </button>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground">{m.meeting_type ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground">{m.created_by ?? '-'}</TableCell>
+                              <TableCell>
+                                <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground')}>
+                                  {STATUS_LABEL[m.status] ?? m.status}
+                                </span>
+                              </TableCell>
+                              <TableCell onClick={(e) => e.stopPropagation()}>
+                                <div className="flex gap-1">
+                                  <Button variant="ghost" size="sm" onClick={() => { setSelected(m); setShowEdit(true); }}>수정</Button>
+                                  <Button
+                                    variant={hasResult ? 'ghost' : 'outline'}
+                                    size="sm"
+                                    onClick={() => { setSelected(m); setResultMode(hasResult ? 'edit' : 'create'); setShowResult(true); }}
+                                  >
+                                    {hasResult ? '결과 수정' : '결과 입력'}
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                            {expanded && hasAttach && (
+                              <TableRow className="bg-surface-container-low/50">
+                                <TableCell colSpan={9} className="py-2 px-8">
+                                  <div className="flex flex-wrap gap-3">
+                                    {m.attachments!.map((a) => (
+                                      <a key={a.id} href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/voc-attachments/${a.file_path}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-primary hover:underline">
+                                        <Paperclip className="h-3 w-3" />{a.file_name}
                                       </a>
                                     ))}
                                   </div>
@@ -360,6 +506,7 @@ export function MeetingList() {
                       })}
                     </Fragment>
                   ))}
+
                 </TableBody>
               </Table>
             </div>
@@ -418,8 +565,9 @@ export function MeetingList() {
                                 </span>
                               </div>
                               <p className="text-xs text-muted-foreground mt-1">
-                                {m.meeting_date}
+                                {fmtDate(m.meeting_date)}
                                 {(m.customer_name ?? m.customer_code) && ` · ${m.customer_name ?? m.customer_code}`}
+                                {(m.country_name ?? m.country_code) && ` · ${m.country_name ?? m.country_code}`}
                                 {(m.business_type_name ?? m.business_type_code) && ` · ${m.business_type_name ?? m.business_type_code}`}
                                 {m.meeting_type && ` · ${m.meeting_type}`}
                                 {m.created_by && ` · ${m.created_by}`}
@@ -430,7 +578,7 @@ export function MeetingList() {
                               )}
                               {m.next_meeting_date && (
                                 <p className="text-xs text-primary mt-1 font-medium">
-                                  다음 미팅: {m.next_meeting_date}
+                                  다음 미팅: {fmtDate(m.next_meeting_date)}
                                 </p>
                               )}
                             </div>

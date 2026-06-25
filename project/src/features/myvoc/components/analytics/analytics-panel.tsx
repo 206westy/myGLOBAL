@@ -128,10 +128,10 @@ function EmptyState({ message = '데이터가 없습니다.' }: { message?: stri
 
 export function AnalyticsPanel() {
   const { data: meetings = [], isLoading } = useMeetings();
-  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
+  const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes, period } = useVocFilterStore();
   const filter = useMemo(
-    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
-    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes],
+    () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes, period }),
+    [countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes, period],
   );
   const [activeChart, setActiveChart] = useState<ChartKey>('bt');
   const [lineZoom, setLineZoom] = useState(48);
@@ -179,31 +179,36 @@ export function AnalyticsPanel() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="p-6 space-y-4">
       <header>
         <h1 className="font-headline text-2xl font-bold text-foreground">Analytics</h1>
         <p className="text-sm text-muted-foreground mt-0.5">미팅 데이터 분석</p>
       </header>
 
-      {/* 필터 */}
-      <VocFilterBar />
+      <div className="flex flex-col lg:flex-row gap-4">
+        {/* ── 좌측 필터 사이드바 ── */}
+        <aside className="lg:w-56 shrink-0">
+          <VocFilterBar vertical />
+        </aside>
 
-      {/* 요약 통계 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="전체 미팅"  value={sum.total} />
-        <StatCard label="예정"       value={sum.scheduled}        colorClass="text-blue-600" />
-        <StatCard label="완료"       value={sum.completed}        colorClass="text-green-600" />
-        <StatCard label="완료율"     value={`${sum.completion_rate}%`} colorClass="text-primary" />
-      </div>
+        {/* ── 우측 콘텐츠 ── */}
+        <div className="flex-1 min-w-0 space-y-4">
+          {/* 요약 통계 */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="전체 미팅"  value={sum.total} />
+            <StatCard label="예정"       value={sum.scheduled}        colorClass="text-blue-600" />
+            <StatCard label="완료"       value={sum.completed}        colorClass="text-green-600" />
+            <StatCard label="완료율"     value={`${sum.completion_rate}%`} colorClass="text-primary" />
+          </div>
 
-      {/* 차트 탭 */}
-      <Tabs value={activeChart} onValueChange={(v) => setActiveChart(v as ChartKey)}>
-        <TabsList className="flex-wrap h-auto gap-1 p-1">
-          {CHART_TABS.map((t) => (
-            <TabsTrigger key={t.key} value={t.key} className="text-xs">{t.label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+          {/* 차트 탭 */}
+          <Tabs value={activeChart} onValueChange={(v) => setActiveChart(v as ChartKey)}>
+            <TabsList className="flex-wrap h-auto gap-1 p-1">
+              {CHART_TABS.map((t) => (
+                <TabsTrigger key={t.key} value={t.key} className="text-xs">{t.label}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
       {/* BT별 */}
       {activeChart === 'bt' && (
@@ -426,6 +431,10 @@ export function AnalyticsPanel() {
           )}
         </ChartCard>
       )}
+
+        </div>
+        {/* ── 우측 콘텐츠 끝 ── */}
+      </div>
     </div>
   );
 }
