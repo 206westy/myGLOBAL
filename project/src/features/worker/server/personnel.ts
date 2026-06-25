@@ -241,3 +241,19 @@ export async function listLuPersonnel(): Promise<LuPersonnelOption[]> {
     company: p.company ? (normMap.get(p.company) ?? p.company) : null,
   }));
 }
+
+// model_series 의 distinct series — 인원 폼 멀티모델 Select 옵션 소스.
+export async function listModelSeriesOptions(): Promise<string[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from('model_series')
+    .select('series')
+    .order('series', { ascending: true });
+  if (error) throw error;
+  const seen = new Set<string>();
+  for (const r of (data ?? []) as { series: string | null }[]) {
+    const s = r.series?.trim();
+    if (s) seen.add(s);
+  }
+  return Array.from(seen).sort();
+}

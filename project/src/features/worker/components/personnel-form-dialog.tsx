@@ -43,6 +43,7 @@ import {
   fetchBranchOptions,
   fetchBusinessTypes,
   fetchLuPersonnel,
+  fetchModelSeriesOptions,
   type LuPersonnelOption,
 } from '../api';
 import type { Personnel, PersonnelInput } from '../lib/types';
@@ -142,6 +143,13 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
     queryFn: fetchLuPersonnel,
     staleTime: 5 * 60_000,
     enabled: !initial,
+  });
+
+  // model_series.series distinct — 멀티모델 Select 옵션 소스
+  const { data: modelSeriesOptions = [] } = useQuery({
+    queryKey: ['model-series-options'],
+    queryFn: fetchModelSeriesOptions,
+    staleTime: 5 * 60_000,
   });
 
   // country_code 의 정렬된 고유 목록
@@ -407,19 +415,39 @@ export function PersonnelFormDialog({ open, onOpenChange, initial }: Props) {
             </Section>
 
             <Section title="멀티모델 1">
-              <TextField form={form} name="first_multi_model" label="모델" />
+              <SeriesSelect
+                form={form}
+                name="first_multi_model"
+                label="Series"
+                options={modelSeriesOptions}
+              />
               <DateField form={form} name="first_multi_level_start" label="시작일" />
             </Section>
             <Section title="멀티모델 2">
-              <TextField form={form} name="second_multi_model" label="모델" />
+              <SeriesSelect
+                form={form}
+                name="second_multi_model"
+                label="Series"
+                options={modelSeriesOptions}
+              />
               <DateField form={form} name="second_multi_level_start" label="시작일" />
             </Section>
             <Section title="멀티모델 3">
-              <TextField form={form} name="third_multi_model" label="모델" />
+              <SeriesSelect
+                form={form}
+                name="third_multi_model"
+                label="Series"
+                options={modelSeriesOptions}
+              />
               <DateField form={form} name="third_multi_level_start" label="시작일" />
             </Section>
             <Section title="멀티모델 4">
-              <TextField form={form} name="fourth_multi_model" label="모델" />
+              <SeriesSelect
+                form={form}
+                name="fourth_multi_model"
+                label="Series"
+                options={modelSeriesOptions}
+              />
               <DateField form={form} name="fourth_multi_level_start" label="시작일" />
             </Section>
 
@@ -485,6 +513,56 @@ function TextField({
           <FormMessage />
         </FormItem>
       )}
+    />
+  );
+}
+
+// 멀티모델 Series Select — model_series.series distinct 옵션 + legacy 값 자동 노출.
+function SeriesSelect({
+  form,
+  name,
+  label,
+  options,
+}: {
+  form: FormShape;
+  name: keyof PersonnelFormValues;
+  label: string;
+  options: string[];
+}) {
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => {
+        const value = (field.value as string) || '';
+        return (
+          <FormItem>
+            <FormLabel>{label}</FormLabel>
+            <Select
+              value={value || '__none__'}
+              onValueChange={(v) => field.onChange(v === '__none__' ? '' : v)}
+            >
+              <FormControl>
+                <SelectTrigger>
+                  <SelectValue placeholder="선택" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                <SelectItem value="__none__">선택 안함</SelectItem>
+                {value && !options.includes(value) && (
+                  <SelectItem value={value}>{value} (기존)</SelectItem>
+                )}
+                {options.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        );
+      }}
     />
   );
 }

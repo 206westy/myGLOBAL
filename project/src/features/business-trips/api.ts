@@ -61,6 +61,7 @@ export async function fetchPersonnelPicker(): Promise<PersonnelPickerOption[]> {
 export interface ModelLookupOption {
   name: string;
   business_type_code: string | null;
+  series: string | null;
 }
 
 export async function fetchModelLookup(): Promise<ModelLookupOption[]> {

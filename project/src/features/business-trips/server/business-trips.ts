@@ -69,16 +69,37 @@ export async function removeBusinessTrip(id: string): Promise<void> {
 export interface ModelLookupOption {
   name: string;
   business_type_code: string | null;
+  series: string | null;     // model_series 매핑 결과 (없으면 null)
 }
 
 export async function listModelLookup(): Promise<ModelLookupOption[]> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from('lu_models')
-    .select('name, business_type_code')
-    .order('name', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as ModelLookupOption[];
+  const [modelsRes, seriesRes] = await Promise.all([
+    supabase
+      .from('lu_models')
+      .select('name, business_type_code')
+      .order('name', { ascending: true }),
+    supabase.from('model_series').select('model_name, series'),
+  ]);
+  if (modelsRes.error) throw modelsRes.error;
+  if (seriesRes.error) throw seriesRes.error;
+
+  const seriesMap = new Map<string, string>();
+  for (const s of (seriesRes.data ?? []) as {
+    model_name: string;
+    series: string;
+  }[]) {
+    seriesMap.set(s.model_name, s.series);
+  }
+
+  return ((modelsRes.data ?? []) as {
+    name: string;
+    business_type_code: string | null;
+  }[]).map((m) => ({
+    name: m.name,
+    business_type_code: m.business_type_code,
+    series: seriesMap.get(m.name) ?? null,
+  }));
 }
 
 export async function listPersonnelForPicker(): Promise<PersonnelPickerOption[]> {

@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 import { deletePersonnel } from '../api';
 import type { Personnel } from '../lib/types';
 
@@ -53,14 +55,26 @@ export function PersonnelTable({ rows, onEdit }: Props) {
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [sort, setSort] = useState<SortState>({ key: 'worker_id', dir: 'asc' });
+  // false (default) = 현직자만 (quit_date null), true = 퇴직자만 (quit_date 있음)
+  const [showRetired, setShowRetired] = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
 
+  const retiredCount = useMemo(
+    () => rows.filter((r) => !!r.quit_date).length,
+    [rows],
+  );
+  const activeCount = rows.length - retiredCount;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [
+    return rows.filter((r) => {
+      // 재직 상태 필터
+      const isRetired = !!r.quit_date;
+      if (showRetired && !isRetired) return false;
+      if (!showRetired && isRetired) return false;
+      if (!q) return true;
+      return [
         r.worker_id,
         r.name,
         r.company,
@@ -71,14 +85,14 @@ export function PersonnelTable({ rows, onEdit }: Props) {
         r.job,
       ]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q)),
-    );
-  }, [rows, query]);
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [rows, query, showRetired]);
 
-  // 검색어/정렬 변경 시 첫 페이지로 리셋
+  // 검색어/정렬/필터 변경 시 첫 페이지로 리셋
   useEffect(() => {
     setPageIndex(0);
-  }, [query, sort]);
+  }, [query, sort, showRetired]);
 
   const sorted = useMemo(() => {
     const arr = [...filtered];
@@ -118,14 +132,26 @@ export function PersonnelTable({ rows, onEdit }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="사번, 이름, 회사, 브랜치, 국가, 직무로 검색"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-9"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[280px] flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="사번, 이름, 회사, 브랜치, 국가, 직무로 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Button
+          variant={showRetired ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setShowRetired((v) => !v)}
+        >
+          {showRetired ? '현직자 보기' : '퇴직자 보기'}
+          <Badge variant="secondary" className="ml-2">
+            {showRetired ? activeCount : retiredCount}
+          </Badge>
+        </Button>
       </div>
 
       <div className="rounded-xl border border-outline-variant/30 bg-card overflow-hidden">
@@ -188,7 +214,12 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                 paged.map((r) => (
                   <TableRow
                     key={r.id}
-                    className="cursor-pointer"
+                    className={cn(
+                      'cursor-pointer',
+                      // 퇴사일이 있으면 회색 처리 (퇴직자 표시)
+                      r.quit_date &&
+                        'bg-muted/40 text-muted-foreground line-through decoration-muted-foreground/40 hover:bg-muted/60',
+                    )}
                     onClick={() => onEdit(r)}
                   >
                     <TableCell className="whitespace-nowrap font-mono text-xs">{r.worker_id}</TableCell>

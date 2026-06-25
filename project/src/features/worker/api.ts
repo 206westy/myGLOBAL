@@ -81,3 +81,8 @@ export interface LuPersonnelOption {
 export async function fetchLuPersonnel(): Promise<LuPersonnelOption[]> {
   return jsonFetch<LuPersonnelOption[]>('/api/worker/options?kind=lu_personnel');
 }
+
+// model_series.series distinct — 멀티모델 Select 옵션 소스.
+export async function fetchModelSeriesOptions(): Promise<string[]> {
+  return jsonFetch<string[]>('/api/worker/options?kind=model_series');
+}

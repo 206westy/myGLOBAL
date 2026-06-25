@@ -588,19 +588,29 @@ function ModelPicker({
     return Array.from(set).sort();
   }, [options]);
 
-  // 선택된 BT 의 모델 + 현재 폼에 선택된 모델 (BT 와 무관) 합쳐서 옵션 구성
+  // 선택된 BT 의 model_series 매핑된 series 만 옵션으로 (미매핑 모델은 제외).
+  // 현재 폼에 선택된 legacy 값은 dropdown 에서 chip 형태로 보이도록 함께 포함.
+  const btModels = useMemo(() => {
+    if (!businessType) return [];
+    return options.filter((o) => o.business_type_code === businessType);
+  }, [options, businessType]);
+
+  const unmappedCount = useMemo(
+    () => btModels.filter((m) => !m.series).length,
+    [btModels],
+  );
+
   const multiOptions = useMemo(() => {
-    const names = new Set<string>();
-    if (businessType) {
-      for (const o of options) {
-        if (o.business_type_code === businessType) names.add(o.name);
-      }
+    const set = new Set<string>();
+    for (const m of btModels) {
+      if (m.series) set.add(m.series);
     }
-    for (const v of value) names.add(v);
-    return Array.from(names)
+    // 이미 선택된 값은 BT 와 무관하게 chip 으로 노출
+    for (const v of value) set.add(v);
+    return Array.from(set)
       .sort()
-      .map((n) => ({ value: n, label: n }));
-  }, [options, businessType, value]);
+      .map((s) => ({ value: s, label: s }));
+  }, [btModels, value]);
 
   return (
     <div className="space-y-2">
@@ -626,15 +636,20 @@ function ModelPicker({
           value={value}
           onChange={onChange}
           placeholder={
-            businessType ? `Select ${businessType} models` : 'Pick a Business Type first'
+            businessType ? `Select ${businessType} series` : 'Pick a Business Type first'
           }
-          searchPlaceholder="Search model..."
+          searchPlaceholder="Search series..."
           disabled={!businessType && value.length === 0}
         />
       </div>
       <p className="text-[10px] text-muted-foreground">
-        Pick a Business Type first, then select model names. Switch BT to add models from other types.
+        Pick a Business Type → choose series mapped in /admin/model. Switch BT to add series from other types.
       </p>
+      {businessType && unmappedCount > 0 && (
+        <p className="text-[10px] text-amber-600">
+          {unmappedCount} model(s) in {businessType} have no series mapping — set them in /admin/model.
+        </p>
+      )}
     </div>
   );
 }

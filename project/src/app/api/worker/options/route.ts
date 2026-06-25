@@ -3,9 +3,10 @@ import {
   listBranchOptions,
   listBusinessTypes,
   listLuPersonnel,
+  listModelSeriesOptions,
 } from '@/features/worker/server/personnel';
 
-// BFF: 인원 폼 옵션 진입점. ?kind=branches|business_types|lu_personnel
+// BFF: 인원 폼 옵션 진입점. ?kind=branches|business_types|lu_personnel|model_series
 
 export async function GET(request: Request) {
   const kind = new URL(request.url).searchParams.get('kind');
@@ -17,6 +18,8 @@ export async function GET(request: Request) {
         return NextResponse.json(await listBusinessTypes());
       case 'lu_personnel':
         return NextResponse.json(await listLuPersonnel());
+      case 'model_series':
+        return NextResponse.json(await listModelSeriesOptions());
       default:
         return NextResponse.json(
           { error: `알 수 없는 kind: ${kind}` },
