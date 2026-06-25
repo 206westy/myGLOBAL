@@ -75,7 +75,9 @@ These are non-obvious conventions enforced in this repo:
   ```
   npx shadcn@latest add <component>
   ```
-- **Supabase:** 이 프로젝트는 **로컬 Supabase**를 사용한다. Supabase MCP 도구(`mcp__claude_ai_Supabase__*`)를 절대 사용하지 말 것. 스키마 분석·마이그레이션 모두 **Supabase CLI**(`npx supabase`)와 `psql`(host: 127.0.0.1, port: 54322, user: postgres, password: postgres)을 사용할 것. 마이그레이션 파일은 `supabase/migrations/`에 작성.
+- **Supabase:** 이 프로젝트는 **로컬 Supabase**를 사용한다. Supabase MCP 도구(`mcp__claude_ai_Supabase__*`)를 절대 사용하지 말 것. 스키마 분석·조회는 `psql`(host: 127.0.0.1, port: 54322, user: postgres, password: postgres)로 한다.
+  - **마이그레이션 적용은 Claude가 직접 하지 않는다.** `npx supabase db reset` / `migration up` 등으로 직접 적용하지 말 것. SQL 파일만 `supabase/migrations/`에 작성하면, **동료 개발자가 Supabase Studio의 SQL editor에서 실시간으로 직접 적용**한다.
+  - 따라서 마이그레이션 작업 후 "DB에 적용할까요?"라고 묻지 말고, 마이그레이션 파일 작성 완료만 보고할 것.
 - **Korean text:** after generating code, verify no Korean characters are mojibake under UTF-8 and fix any that are.
 
 ## Git Flow

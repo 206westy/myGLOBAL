@@ -156,8 +156,9 @@ use following libraries for specific functionalities:
 
 ## Supabase
 
-- if you need to add new table, please create migration. I'll paste it into supabase.
-- do not run supabase locally
+- if you need to add new table, please create migration. A teammate applies it live in the Supabase Studio SQL editor.
+- do NOT apply migrations yourself (no `npx supabase db reset` / `migration up`); just write the SQL file and report it's ready — don't ask "shall I apply it to the DB?".
+- do not run supabase locally; do not use the Supabase MCP. Read-only inspection via `psql` (127.0.0.1:54322) is fine.
 - store migration query for `.sql` file. in /supabase/migrations/
 
 ## Documentation Sync (API / DB) — 필수
