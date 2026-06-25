@@ -53,10 +53,9 @@ const AttachmentField = forwardRef<AttachmentFieldHandle, Props>(
     async function flush(id: string) {
       if (!pending.length) return;
       for (const { file } of pending) {
-        const safeName = file.name
-          .replace(/[^a-zA-Z0-9.\-]/g, '_')
-          .replace(/_+/g, '_');
-        const path = `${id}/${stage}/${crypto.randomUUID()}-${safeName}`;
+        const rawExt = file.name.split('.').pop() ?? '';
+        const safeExt = rawExt.replace(/[^a-zA-Z0-9]/g, '');
+        const path = `${id}/${stage}/${crypto.randomUUID()}${safeExt ? '.' + safeExt : ''}`;
         const { error: upErr } = await supabase.storage
           .from(ATTACH_BUCKET)
           .upload(path, file, {
