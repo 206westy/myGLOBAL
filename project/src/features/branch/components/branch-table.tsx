@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2, Search } from 'lucide-react';
+import { Trash2, Search } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -100,7 +100,7 @@ export function BranchTable({ rows, onEdit }: Props) {
                 <TableHead>Branch</TableHead>
                 <TableHead>Rision</TableHead>
                 <TableHead>Country</TableHead>
-                <TableHead className="w-[100px] text-right">액션</TableHead>
+                <TableHead className="w-[60px] text-right">액션</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -112,7 +112,11 @@ export function BranchTable({ rows, onEdit }: Props) {
                 </TableRow>
               ) : (
                 paged.map((r) => (
-                  <TableRow key={r.id}>
+                  <TableRow
+                    key={r.id}
+                    className="cursor-pointer"
+                    onClick={() => onEdit(r)}
+                  >
                     <TableCell className="font-medium">{r.customer_line_name}</TableCell>
                     <TableCell>
                       {r.office ?? (
@@ -125,36 +129,25 @@ export function BranchTable({ rows, onEdit }: Props) {
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{r.country_code ?? '-'}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => onEdit(r)}
-                          aria-label="수정"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `${r.customer_line_name} 을(를) 삭제하시겠습니까?\n\n주의: 이 브랜치를 참조하던 인원/CIP 의 branch_id 가 null 로 설정됩니다.`,
-                              )
-                            ) {
-                              del.mutate(r.id);
-                            }
-                          }}
-                          disabled={del.isPending}
-                          aria-label="삭제"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `${r.customer_line_name} 을(를) 삭제하시겠습니까?\n\n주의: 이 항목을 참조하던 인원/CIP 의 branch_id 가 null 로 설정됩니다.`,
+                            )
+                          ) {
+                            del.mutate(r.id);
+                          }
+                        }}
+                        disabled={del.isPending}
+                        aria-label="삭제"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))

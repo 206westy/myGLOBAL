@@ -196,8 +196,8 @@ export function TripFormDialog({ open, onOpenChange, initial }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col gap-0 p-0">
+        <DialogHeader className="shrink-0 border-b border-outline-variant/30 px-6 pb-4 pt-6">
           <DialogTitle>{isEdit ? 'Edit Trip' : 'Add Trip'}</DialogTitle>
           <DialogDescription>
             {isEdit
@@ -207,7 +207,11 @@ export function TripFormDialog({ open, onOpenChange, initial }: Props) {
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={onSubmit} className="space-y-5">
+          <form
+            onSubmit={onSubmit}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <Section title="Personnel">
               <FormField
                 control={form.control}
@@ -364,7 +368,9 @@ export function TripFormDialog({ open, onOpenChange, initial }: Props) {
               )}
             />
 
-            <DialogFooter>
+            </div>
+
+            <DialogFooter className="shrink-0 border-t border-outline-variant/30 px-6 py-4">
               <Button
                 type="button"
                 variant="outline"
