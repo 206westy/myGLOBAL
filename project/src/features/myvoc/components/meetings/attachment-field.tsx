@@ -57,7 +57,9 @@ const AttachmentField = forwardRef<AttachmentFieldHandle, Props>(
         const path = `${id}/${stage}/${crypto.randomUUID()}-${safeName}`;
         const { error: upErr } = await supabase.storage
           .from(ATTACH_BUCKET)
-          .upload(path, file);
+          .upload(path, file, {
+            contentType: file.type || 'application/octet-stream',
+          });
         if (upErr) {
           setError(`${file.name}: ${upErr.message}`);
           continue;
