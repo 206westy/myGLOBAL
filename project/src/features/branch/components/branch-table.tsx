@@ -37,7 +37,7 @@ export function BranchTable({ rows, onEdit }: Props) {
     return rows.filter((r) => {
       if (onlyUnmapped && r.office) return false;
       if (!q) return true;
-      return [r.customer_line_name, r.office, r.country_code]
+      return [r.customer_line_name, r.office, r.rision, r.country_code]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
@@ -73,7 +73,7 @@ export function BranchTable({ rows, onEdit }: Props) {
         <div className="relative min-w-[280px] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Name, Branch, Country 로 검색"
+            placeholder="Name, Branch, Rision, Country 로 검색"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"
@@ -98,6 +98,7 @@ export function BranchTable({ rows, onEdit }: Props) {
               <TableRow>
                 <TableHead>Customer Line Name</TableHead>
                 <TableHead>Branch</TableHead>
+                <TableHead>Rision</TableHead>
                 <TableHead>Country</TableHead>
                 <TableHead className="w-[100px] text-right">액션</TableHead>
               </TableRow>
@@ -105,8 +106,8 @@ export function BranchTable({ rows, onEdit }: Props) {
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center text-sm text-muted-foreground">
-                    {rows.length === 0 ? '등록된 브랜치가 없습니다.' : '결과 없음'}
+                  <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                    {rows.length === 0 ? '등록된 항목이 없습니다.' : '결과 없음'}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -116,6 +117,11 @@ export function BranchTable({ rows, onEdit }: Props) {
                     <TableCell>
                       {r.office ?? (
                         <span className="text-xs text-muted-foreground italic">미매핑</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {r.rision ?? (
+                        <span className="text-xs text-muted-foreground italic">-</span>
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{r.country_code ?? '-'}</TableCell>

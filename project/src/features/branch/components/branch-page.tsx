@@ -34,15 +34,15 @@ export function BranchPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
-            <h1 className="font-headline text-2xl font-bold tracking-tight">Branch 관리</h1>
+            <h1 className="font-headline text-2xl font-bold tracking-tight">Branch/Rision 관리</h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            Customer line ↔ Office 매핑 관리. SAP 임포트로 자동 생성된 항목의 Office 가 비어있으면 채워주세요.
+            Customer line ↔ Office / Rision 매핑 관리. SAP 임포트로 자동 생성된 항목의 Office 또는 Rision 이 비어있으면 채워주세요.
           </p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="mr-1.5 h-4 w-4" />
-          브랜치 추가
+          항목 추가
         </Button>
       </header>
 
