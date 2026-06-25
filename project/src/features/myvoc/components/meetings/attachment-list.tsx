@@ -1,6 +1,6 @@
 'use client';
 
-import { Trash2, Paperclip, Download } from 'lucide-react';
+import { Trash2, Paperclip, Download, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
@@ -56,19 +56,26 @@ export function AttachmentList({ attachments, readonly }: Props) {
           className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm"
         >
           <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <button
+            className="min-w-0 flex-1 truncate text-left text-primary hover:underline text-sm"
+            onClick={() => handleDownload(a)}
+          >
+            {a.file_name}
+          </button>
           <a
             href={publicUrl(supabaseUrl, a.file_path)}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-w-0 flex-1 truncate text-primary hover:underline"
+            title="새 탭에서 미리보기"
+            className="shrink-0 text-muted-foreground hover:text-primary"
           >
-            {a.file_name}
+            <ExternalLink className="h-3.5 w-3.5" />
           </a>
           <Button
             variant="ghost"
             size="icon"
             className="h-6 w-6 shrink-0 text-muted-foreground hover:text-primary"
-            title="원본 파일명으로 다운로드"
+            title="다운로드"
             onClick={() => handleDownload(a)}
           >
             <Download className="h-3.5 w-3.5" />
