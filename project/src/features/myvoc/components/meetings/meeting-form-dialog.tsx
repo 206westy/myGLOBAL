@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -22,10 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { useForm } from 'react-hook-form';
+import { KoreanInput, KoreanTextarea } from '@/components/ui/korean-input';
+import { Input } from '@/components/ui/input';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useCreateMeeting, useUpdateMeeting } from '../../hooks/use-meetings';
@@ -39,6 +41,7 @@ import { AttachmentField, type AttachmentFieldHandle } from './attachment-field'
 import { MEETING_TYPES } from '../../constants/meeting-options';
 import type { VocMeeting, VocMeetingCreate, VocMeetingUpdate } from '../../lib/types';
 
+// ─── 스키마 ───────────────────────────────────────────────────────────
 const schema = z.object({
   country_code:       z.string().min(1, '국가를 선택하세요'),
   business_type_code: z.string().min(1, 'Business Type을 선택하세요'),
@@ -56,6 +59,40 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+// ─── 필수 항목 누락 다이얼로그 ───────────────────────────────────────
+function MissingFieldsDialog({
+  fields,
+  onClose,
+}: {
+  fields: string[];
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={fields.length > 0} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-sm" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <AlertTriangle className="h-4 w-4 text-destructive" />
+            필수 항목을 입력해주세요
+          </DialogTitle>
+        </DialogHeader>
+        <ul className="space-y-1.5 py-1">
+          {fields.map((f) => (
+            <li key={f} className="flex items-center gap-2 text-sm text-foreground">
+              <span className="w-1.5 h-1.5 rounded-full bg-destructive shrink-0" />
+              {f}
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>확인</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Props ────────────────────────────────────────────────────────────
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -63,10 +100,12 @@ interface Props {
   seed?: Partial<VocMeetingCreate> | null;
 }
 
+// ─── 컴포넌트 ─────────────────────────────────────────────────────────
 export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
-  const attachRef = useRef<AttachmentFieldHandle>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
-  const isResettingRef = useRef(false);
+  const attachRef       = useRef<AttachmentFieldHandle>(null);
+  const [savedId, setSavedId]           = useState<string | null>(null);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
+  const isResettingRef  = useRef(false);
 
   const create = useCreateMeeting();
   const update = useUpdateMeeting();
@@ -85,19 +124,16 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   const watchBT      = form.watch('business_type_code');
   const watchCust    = form.watch('customer_code');
 
-  // ─── Equipment cascade 훅 ────────────────────────────────────────────
+  // ─── Equipment cascade 훅 ────────────────────────────────────────
   const { data: countries = [], isLoading: countriesLoading } = useEquipmentCountries();
-
   const { data: businessTypes = [], isLoading: btLoading } =
     useEquipmentBusinessTypes(watchCountry || null);
-
   const { data: customers = [], isLoading: custLoading } =
     useEquipmentCustomers(watchCountry || null, watchBT || null);
-
   const { data: customerLines = [], isLoading: lineLoading } =
     useEquipmentCustomerLines(watchCountry || null, watchBT || null, watchCust || null);
 
-  // 국가 변경 → 하위 초기화 (폼 리셋 중엔 스킵)
+  // ─── 국가 변경 → 하위 초기화 ────────────────────────────────────
   useEffect(() => {
     if (isResettingRef.current) return;
     form.setValue('business_type_code', '');
@@ -106,7 +142,6 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchCountry]);
 
-  // BT 변경 → 고객사/라인 초기화 (폼 리셋 중엔 스킵)
   useEffect(() => {
     if (isResettingRef.current) return;
     form.setValue('customer_code', '');
@@ -114,17 +149,17 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchBT]);
 
-  // 고객사 변경 → 라인 초기화 (폼 리셋 중엔 스킵)
   useEffect(() => {
     if (isResettingRef.current) return;
     form.setValue('customer_line_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchCust]);
 
-  // 다이얼로그 열릴 때 초기값 세팅
+  // ─── 다이얼로그 열릴 때 초기값 세팅 ────────────────────────────
   useEffect(() => {
     if (!open) return;
     setSavedId(null);
+    setMissingFields([]);
     isResettingRef.current = true;
     if (meeting) {
       form.reset({
@@ -162,6 +197,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
     setTimeout(() => { isResettingRef.current = false; }, 0);
   }, [open, meeting, seed]);
 
+  // ─── 제출 ────────────────────────────────────────────────────────
   async function onSubmit(values: FormValues) {
     const toNull = (v: string | null | undefined) => v || null;
     const sanitized = {
@@ -189,265 +225,331 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
     }
   }
 
+  // ─── 검증 실패 핸들러 ────────────────────────────────────────────
+  function onFormError(errors: FieldErrors<FormValues>) {
+    const missing: string[] = [];
+    if (errors.country_code)       missing.push('국가');
+    if (errors.business_type_code) missing.push('Business Type');
+    if (errors.customer_code)      missing.push('고객사');
+    if (errors.title)              missing.push('미팅 제목');
+    if (errors.meeting_date)       missing.push('미팅 날짜');
+    if (errors.meeting_type)       missing.push('미팅 종류');
+    if (errors.purpose)            missing.push('미팅 목적');
+    setMissingFields(missing);
+  }
+
   const existingPre = (meeting?.attachments ?? []).filter((a) => a.stage === 'pre');
-  const isPending = create.isPending || update.isPending;
+  const isPending   = create.isPending || update.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{meeting ? '미팅 수정' : '미팅 등록'}</DialogTitle>
-        </DialogHeader>
+    <>
+      {/* 필수 항목 누락 경고 */}
+      <MissingFieldsDialog
+        fields={missingFields}
+        onClose={() => setMissingFields([])}
+      />
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              {/* 1. 국가 */}
-              <FormField
-                control={form.control}
-                name="country_code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>국가 *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={countriesLoading}>
+      <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{meeting ? '미팅 수정' : '미팅 등록'}</DialogTitle>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-4">
+
+              {/* ── AI 자동 채우기 배너 (API key 설정 시 활성화) ── */}
+              <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-4 py-3 flex items-center gap-3 opacity-60 select-none">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-indigo-700">✨ AI 자동 채우기</p>
+                  <p className="text-xs text-indigo-500 mt-0.5">
+                    사전 자료(이미지·PDF·PPTX)를 첨부하면 미팅 정보가 자동으로 채워집니다.
+                    <span className="ml-1 font-medium text-indigo-400">(API key 설정 후 사용 가능)</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  className="shrink-0 px-3 py-1.5 text-sm font-medium rounded-lg bg-indigo-300 text-white cursor-not-allowed"
+                >
+                  파일 선택
+                </button>
+              </div>
+
+              {/* ── Business Type / 날짜 ── */}
+              <div className="grid grid-cols-2 gap-4">
+                {/* 국가 */}
+                <FormField
+                  control={form.control}
+                  name="country_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>국가 *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={countriesLoading}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={countriesLoading ? '로딩 중...' : '국가 선택'} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {countries.map((c) => (
+                            <SelectItem key={c.code} value={c.code}>{c.name_ko ?? c.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Business Type */}
+                <FormField
+                  control={form.control}
+                  name="business_type_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Business Type *</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value ?? ''}
+                        disabled={!watchCountry || btLoading}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={!watchCountry ? '국가를 먼저 선택하세요' : btLoading ? '로딩 중...' : '선택'}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {businessTypes.map((bt) => (
+                            <SelectItem key={bt.code} value={bt.code}>{bt.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* 고객사 */}
+                <FormField
+                  control={form.control}
+                  name="customer_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>고객사 *</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value ?? ''}
+                        disabled={!watchBT || custLoading}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={!watchBT ? 'BT를 먼저 선택하세요' : custLoading ? '로딩 중...' : '선택'}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {customers.map((c) => (
+                            <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Customer Line */}
+                <FormField
+                  control={form.control}
+                  name="customer_line_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Customer Line</FormLabel>
+                      <Select
+                        onValueChange={(v) => field.onChange(v === '__none__' ? null : v)}
+                        value={field.value ?? ''}
+                        disabled={!watchCust || lineLoading}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={!watchCust ? '고객사를 먼저 선택하세요' : lineLoading ? '로딩 중...' : '선택 (선택 사항)'}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="__none__">선택 안함</SelectItem>
+                          {customerLines.map((l) => (
+                            <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
+                />
+
+                {/* 미팅 날짜 */}
+                <FormField
+                  control={form.control}
+                  name="meeting_date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>미팅 날짜 *</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={countriesLoading ? '로딩 중...' : '국가 선택'} />
-                        </SelectTrigger>
+                        <Input type="date" {...field} value={field.value ?? ''} />
                       </FormControl>
-                      <SelectContent>
-                        {countries.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>{c.name_ko ?? c.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              {/* 2. Business Type */}
+                {/* 미팅 종류 */}
+                <FormField
+                  control={form.control}
+                  name="meeting_type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>미팅 종류 *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                        <FormControl>
+                          <SelectTrigger><SelectValue placeholder="선택" /></SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {MEETING_TYPES.map((t) => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* 미팅 제목 */}
               <FormField
                 control={form.control}
-                name="business_type_code"
+                name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Business Type *</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value ?? ''}
-                      disabled={!watchCountry || btLoading}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={!watchCountry ? '국가를 먼저 선택하세요' : btLoading ? '로딩 중...' : '선택'}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {businessTypes.map((bt) => (
-                          <SelectItem key={bt.code} value={bt.code}>{bt.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* 3. 고객사 */}
-              <FormField
-                control={form.control}
-                name="customer_code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>고객사 *</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value ?? ''}
-                      disabled={!watchBT || custLoading}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={!watchBT ? 'BT를 먼저 선택하세요' : custLoading ? '로딩 중...' : '선택'}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {customers.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* 4. Customer Line */}
-              <FormField
-                control={form.control}
-                name="customer_line_code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Customer Line</FormLabel>
-                    <Select
-                      onValueChange={(v) => field.onChange(v === '__none__' ? null : v)}
-                      value={field.value ?? ''}
-                      disabled={!watchCust || lineLoading}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={!watchCust ? '고객사를 먼저 선택하세요' : lineLoading ? '로딩 중...' : '선택 (선택 사항)'}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="__none__">선택 안함</SelectItem>
-                        {customerLines.map((l) => (
-                          <SelectItem key={l.code} value={l.code}>{l.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
-              />
-
-              {/* 미팅 날짜 */}
-              <FormField
-                control={form.control}
-                name="meeting_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>미팅 날짜 *</FormLabel>
+                    <FormLabel>미팅 제목 *</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} value={field.value ?? ''} />
+                      <KoreanInput placeholder="미팅 제목" {...field} value={field.value ?? ''} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              {/* 미팅 종류 */}
+              {/* 미팅 목적 */}
               <FormField
                 control={form.control}
-                name="meeting_type"
+                name="purpose"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>미팅 종류 *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value ?? ''}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="선택" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {MEETING_TYPES.map((t) => (
-                          <SelectItem key={t} value={t}>{t}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormLabel>미팅 목적 *</FormLabel>
+                    <FormControl>
+                      <KoreanTextarea
+                        rows={3}
+                        placeholder="미팅 목적을 입력하세요"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-            </div>
 
-            {/* 미팅 제목 */}
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>미팅 제목 *</FormLabel>
-                  <FormControl><Input placeholder="미팅 제목" {...field} value={field.value ?? ''} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              {/* 장소 / 담당자 */}
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="location"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>장소</FormLabel>
+                      <FormControl>
+                        <KoreanInput placeholder="PSK 동탄" {...field} value={field.value ?? ''} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="created_by"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>담당자</FormLabel>
+                      <FormControl>
+                        <KoreanInput placeholder="Kim" {...field} value={field.value ?? ''} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
 
-            {/* 미팅 목적 */}
-            <FormField
-              control={form.control}
-              name="purpose"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>미팅 목적 *</FormLabel>
-                  <FormControl>
-                    <Textarea rows={3} placeholder="미팅 목적을 입력하세요" {...field} value={field.value ?? ''} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="location"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>장소</FormLabel>
-                    <FormControl><Input placeholder="PSK 동탄" {...field} value={field.value ?? ''} /></FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="created_by"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>담당자</FormLabel>
-                    <FormControl><Input placeholder="Kim" {...field} value={field.value ?? ''} /></FormControl>
-                  </FormItem>
-                )}
-              />
+              {/* 고객 담당자 */}
               <FormField
                 control={form.control}
                 name="customer_contact"
                 render={({ field }) => (
-                  <FormItem className="col-span-2">
+                  <FormItem>
                     <FormLabel>고객 담당자</FormLabel>
-                    <FormControl><Input placeholder="고객사 담당자명" {...field} value={field.value ?? ''} /></FormControl>
+                    <FormControl>
+                      <KoreanInput
+                        placeholder="고객사 담당자명"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
                   </FormItem>
                 )}
               />
-            </div>
 
-            {/* 메모 */}
-            <FormField
-              control={form.control}
-              name="memo"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>메모</FormLabel>
-                  <FormControl>
-                    <Textarea rows={2} placeholder="기타 메모" {...field} value={field.value ?? ''} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-
-            {/* 첨부 파일 */}
-            <div className="border-t border-outline-variant/30 pt-4">
-              <AttachmentField
-                ref={attachRef}
-                stage="pre"
-                meetingId={savedId ?? meeting?.id ?? null}
-                existing={existingPre}
+              {/* 메모 */}
+              <FormField
+                control={form.control}
+                name="memo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>메모</FormLabel>
+                    <FormControl>
+                      <KoreanTextarea
+                        rows={2}
+                        placeholder="기타 메모"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
               />
-            </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={onClose}>취소</Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? '저장 중...' : '저장'}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+              {/* 사전 자료 첨부 */}
+              <div className="border-t border-outline-variant/30 pt-4">
+                <AttachmentField
+                  ref={attachRef}
+                  stage="pre"
+                  meetingId={savedId ?? meeting?.id ?? null}
+                  existing={existingPre}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={onClose}>취소</Button>
+                <Button type="submit" disabled={isPending}>
+                  {isPending ? '저장 중...' : '저장'}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
