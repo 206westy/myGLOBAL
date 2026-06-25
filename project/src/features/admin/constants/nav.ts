@@ -42,9 +42,9 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
       },
       {
         href: '/admin/branch',
-        label: 'Branch',
+        label: 'Branch/Rision',
         icon: Building2,
-        description: '지사/사업부 마스터',
+        description: 'Branch / Rision 마스터',
       },
       {
         href: '/admin/company',

@@ -47,6 +47,7 @@ interface Props {
 const EMPTY: BranchFormValues = {
   customer_line_name: '',
   office: '',
+  rision: '',
   country_code: '',
 };
 
@@ -54,6 +55,7 @@ function toForm(b: Branch): BranchFormValues {
   return {
     customer_line_name: b.customer_line_name ?? '',
     office: b.office ?? '',
+    rision: b.rision ?? '',
     country_code: b.country_code ?? '',
   };
 }
@@ -137,6 +139,24 @@ export function BranchFormDialog({ open, onOpenChange, initial }: Props) {
                       {...field}
                       value={field.value ?? ''}
                       placeholder="대시보드 Branch 필터에 사용됨"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="rision"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Rision</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={field.value ?? ''}
+                      placeholder="Rision 명칭"
                     />
                   </FormControl>
                   <FormMessage />

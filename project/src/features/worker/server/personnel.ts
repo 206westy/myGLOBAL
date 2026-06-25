@@ -36,9 +36,30 @@ export async function listPersonnel(): Promise<Personnel[]> {
 
 // personnel 본행 insert 후 divisions / branches 매핑 insert.
 // 트랜잭션 보장은 admin 도구 + 5행 마스터 특성상 생략 (실패 시 사용자 재시도).
+//
+// 중복 정책: worker_id 는 DB 에 unique. 사전 체크로 친절한 메시지 제공.
 export async function insertPersonnel(input: PersonnelInput): Promise<Personnel> {
   const supabase = createServiceClient();
   const { divisions, branches, ...rest } = input;
+
+  // 사전 중복 체크
+  const { data: existing, error: lookupErr } = await supabase
+    .from(TABLE)
+    .select('id, worker_id, name')
+    .eq('worker_id', input.worker_id)
+    .maybeSingle();
+  if (lookupErr) throw lookupErr;
+  if (existing) {
+    if (existing.name === input.name) {
+      throw new Error(
+        `이미 등록된 사번/이름입니다: ${input.worker_id} (${input.name})`,
+      );
+    }
+    throw new Error(
+      `사번 ${input.worker_id} 가 이미 다른 이름(${existing.name})으로 등록돼 있습니다`,
+    );
+  }
+
   const { data, error } = await supabase
     .from(TABLE)
     .insert(rest)

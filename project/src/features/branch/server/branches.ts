@@ -19,9 +19,30 @@ export async function listBranches(): Promise<Branch[]> {
 
 export async function insertBranch(input: BranchInput): Promise<Branch> {
   const supabase = createServiceClient();
+
+  // 중복 customer_line_name 사전 차단 (친절한 메시지)
+  const { data: dup, error: dupErr } = await supabase
+    .from(TABLE)
+    .select('id')
+    .eq('customer_line_name', input.customer_line_name)
+    .maybeSingle();
+  if (dupErr) throw dupErr;
+  if (dup) {
+    throw new Error(
+      `이미 등록된 Customer Line Name 입니다: ${input.customer_line_name}`,
+    );
+  }
+
+  // customer_line_code 는 SAP 임포트에서 채워지는 NOT NULL 컬럼.
+  // admin 폼에서 신규 생성 시 비어있으면 customer_line_name 으로 자동 채움.
+  const payload = {
+    ...input,
+    customer_line_code: input.customer_line_name,
+  };
+
   const { data, error } = await supabase
     .from(TABLE)
-    .insert(input)
+    .insert(payload)
     .select()
     .single();
   if (error) throw error;
@@ -33,6 +54,23 @@ export async function patchBranch(
   input: Partial<BranchInput>,
 ): Promise<Branch> {
   const supabase = createServiceClient();
+
+  // customer_line_name 수정 시 다른 행과 충돌 차단
+  if (input.customer_line_name !== undefined) {
+    const { data: dup, error: dupErr } = await supabase
+      .from(TABLE)
+      .select('id')
+      .eq('customer_line_name', input.customer_line_name)
+      .neq('id', id)
+      .maybeSingle();
+    if (dupErr) throw dupErr;
+    if (dup) {
+      throw new Error(
+        `이미 등록된 Customer Line Name 입니다: ${input.customer_line_name}`,
+      );
+    }
+  }
+
   const { data, error } = await supabase
     .from(TABLE)
     .update(input)
