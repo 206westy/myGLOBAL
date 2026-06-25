@@ -1,6 +1,6 @@
 'use client';
 
-import { Trash2, Paperclip } from 'lucide-react';
+import { Trash2, Paperclip, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
@@ -33,6 +33,21 @@ export function AttachmentList({ attachments, readonly }: Props) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 
+  async function handleDownload(a: VocAttachment) {
+    try {
+      const res = await fetch(publicUrl(supabaseUrl, a.file_path));
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objUrl;
+      link.download = a.file_name;
+      link.click();
+      URL.revokeObjectURL(objUrl);
+    } catch {
+      toast({ title: '다운로드 오류', description: '파일을 가져올 수 없습니다.', variant: 'destructive' });
+    }
+  }
+
   return (
     <ul className="space-y-1.5">
       {attachments.map((a) => (
@@ -49,6 +64,15 @@ export function AttachmentList({ attachments, readonly }: Props) {
           >
             {a.file_name}
           </a>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0 text-muted-foreground hover:text-primary"
+            title="원본 파일명으로 다운로드"
+            onClick={() => handleDownload(a)}
+          >
+            <Download className="h-3.5 w-3.5" />
+          </Button>
           {a.file_size && (
             <span className="shrink-0 text-xs text-muted-foreground">
               {formatBytes(a.file_size)}
