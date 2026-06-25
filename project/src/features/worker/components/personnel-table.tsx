@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2, Search } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  ChevronsUpDown,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -23,10 +29,30 @@ interface Props {
   onEdit: (row: Personnel) => void;
 }
 
+// 정렬 가능한 컬럼 키 (배열/액션 컬럼은 제외)
+type SortKey =
+  | 'worker_id'
+  | 'name'
+  | 'engineer_level'
+  | 'company'
+  | 'country_code'
+  | 'subsidiary'
+  | 'job'
+  | 'hire_date'
+  | 'quit_date'
+  | 'first_multi_model'
+  | 'second_multi_model'
+  | 'third_multi_model'
+  | 'fourth_multi_model';
+
+type SortDir = 'asc' | 'desc';
+type SortState = { key: SortKey; dir: SortDir };
+
 export function PersonnelTable({ rows, onEdit }: Props) {
   const [query, setQuery] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
+  const [sort, setSort] = useState<SortState>({ key: 'worker_id', dir: 'asc' });
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -49,14 +75,33 @@ export function PersonnelTable({ rows, onEdit }: Props) {
     );
   }, [rows, query]);
 
-  // 검색어 변경 시 첫 페이지로 리셋
+  // 검색어/정렬 변경 시 첫 페이지로 리셋
   useEffect(() => {
     setPageIndex(0);
-  }, [query]);
+  }, [query, sort]);
+
+  const sorted = useMemo(() => {
+    const arr = [...filtered];
+    arr.sort((a, b) => {
+      const av = a[sort.key];
+      const bv = b[sort.key];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      let cmp = 0;
+      if (typeof av === 'number' && typeof bv === 'number') {
+        cmp = av - bv;
+      } else {
+        cmp = String(av).localeCompare(String(bv));
+      }
+      return sort.dir === 'asc' ? cmp : -cmp;
+    });
+    return arr;
+  }, [filtered, sort]);
 
   const paged = useMemo(
-    () => filtered.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
-    [filtered, pageIndex, pageSize],
+    () => sorted.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+    [sorted, pageIndex, pageSize],
   );
 
   const del = useMutation({
@@ -88,22 +133,48 @@ export function PersonnelTable({ rows, onEdit }: Props) {
           <Table className="w-auto min-w-full">
             <TableHeader>
               <TableRow>
-                <TableHead className="whitespace-nowrap">사번</TableHead>
-                <TableHead className="whitespace-nowrap">이름</TableHead>
-                <TableHead className="whitespace-nowrap text-right">레벨</TableHead>
-                <TableHead className="whitespace-nowrap">회사</TableHead>
-                <TableHead className="whitespace-nowrap">국가</TableHead>
-                <TableHead className="whitespace-nowrap">부서</TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="worker_id" sort={sort} setSort={setSort}>사번</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="name" sort={sort} setSort={setSort}>이름</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  <SortHeader sortKey="engineer_level" sort={sort} setSort={setSort} align="right">레벨</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="company" sort={sort} setSort={setSort}>회사</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="country_code" sort={sort} setSort={setSort}>국가</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="subsidiary" sort={sort} setSort={setSort}>부서</SortHeader>
+                </TableHead>
                 <TableHead className="whitespace-nowrap">Division</TableHead>
                 <TableHead className="whitespace-nowrap">브랜치</TableHead>
-                <TableHead className="whitespace-nowrap">직무</TableHead>
-                <TableHead className="whitespace-nowrap">입사일</TableHead>
-                <TableHead className="whitespace-nowrap">퇴사일</TableHead>
-                <TableHead className="whitespace-nowrap">멀티모델 1</TableHead>
-                <TableHead className="whitespace-nowrap">멀티모델 2</TableHead>
-                <TableHead className="whitespace-nowrap">멀티모델 3</TableHead>
-                <TableHead className="whitespace-nowrap">멀티모델 4</TableHead>
-                <TableHead className="w-[100px] whitespace-nowrap text-right">액션</TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="job" sort={sort} setSort={setSort}>직무</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="hire_date" sort={sort} setSort={setSort}>입사일</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="quit_date" sort={sort} setSort={setSort}>퇴사일</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="first_multi_model" sort={sort} setSort={setSort}>멀티모델 1</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="second_multi_model" sort={sort} setSort={setSort}>멀티모델 2</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="third_multi_model" sort={sort} setSort={setSort}>멀티모델 3</SortHeader>
+                </TableHead>
+                <TableHead className="whitespace-nowrap">
+                  <SortHeader sortKey="fourth_multi_model" sort={sort} setSort={setSort}>멀티모델 4</SortHeader>
+                </TableHead>
+                <TableHead className="w-[60px] whitespace-nowrap text-right">액션</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -115,7 +186,11 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                 </TableRow>
               ) : (
                 paged.map((r) => (
-                  <TableRow key={r.id}>
+                  <TableRow
+                    key={r.id}
+                    className="cursor-pointer"
+                    onClick={() => onEdit(r)}
+                  >
                     <TableCell className="whitespace-nowrap font-mono text-xs">{r.worker_id}</TableCell>
                     <TableCell className="whitespace-nowrap font-medium">{r.name}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.engineer_level ?? '-'}</TableCell>
@@ -124,11 +199,11 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     <TableCell className="whitespace-nowrap">{r.subsidiary ?? '-'}</TableCell>
                     <TableCell>
                       {r.divisions && r.divisions.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-1">
+                        <div className="flex gap-1 whitespace-nowrap">
                           {r.divisions.map((d) => (
                             <span
                               key={d}
-                              className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-center text-xs font-semibold text-primary"
+                              className="inline-flex min-h-[22px] items-center justify-center rounded border border-primary/30 bg-primary/10 px-1.5 py-1 text-center text-xs font-semibold leading-none text-primary"
                             >
                               {d}
                             </span>
@@ -140,11 +215,11 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     </TableCell>
                     <TableCell>
                       {r.branches && r.branches.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-1">
+                        <div className="flex gap-1 whitespace-nowrap">
                           {r.branches.map((b) => (
                             <span
                               key={b}
-                              className="whitespace-nowrap rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-center text-xs font-semibold text-primary"
+                              className="inline-flex min-h-[22px] items-center justify-center whitespace-nowrap rounded border border-primary/30 bg-primary/10 px-1.5 py-1 text-center text-xs font-semibold leading-none text-primary"
                             >
                               {b}
                             </span>
@@ -161,32 +236,21 @@ export function PersonnelTable({ rows, onEdit }: Props) {
                     <TableCell className="whitespace-nowrap text-xs">{r.second_multi_model ?? '-'}</TableCell>
                     <TableCell className="whitespace-nowrap text-xs">{r.third_multi_model ?? '-'}</TableCell>
                     <TableCell className="whitespace-nowrap text-xs">{r.fourth_multi_model ?? '-'}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => onEdit(r)}
-                          aria-label="수정"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                          onClick={() => {
-                            if (confirm(`사번 ${r.worker_id} (${r.name}) 을(를) 삭제하시겠습니까?`)) {
-                              del.mutate(r.id);
-                            }
-                          }}
-                          disabled={del.isPending}
-                          aria-label="삭제"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        onClick={() => {
+                          if (confirm(`사번 ${r.worker_id} (${r.name}) 을(를) 삭제하시겠습니까?`)) {
+                            del.mutate(r.id);
+                          }
+                        }}
+                        disabled={del.isPending}
+                        aria-label="삭제"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))
@@ -208,5 +272,41 @@ export function PersonnelTable({ rows, onEdit }: Props) {
         )}
       </div>
     </div>
+  );
+}
+
+function SortHeader({
+  sortKey,
+  sort,
+  setSort,
+  align = 'left',
+  children,
+}: {
+  sortKey: SortKey;
+  sort: SortState;
+  setSort: (s: SortState) => void;
+  align?: 'left' | 'right';
+  children: React.ReactNode;
+}) {
+  const active = sort.key === sortKey;
+  const Icon = !active ? ChevronsUpDown : sort.dir === 'asc' ? ChevronUp : ChevronDown;
+  const handleClick = () => {
+    if (active) {
+      setSort({ key: sortKey, dir: sort.dir === 'asc' ? 'desc' : 'asc' });
+    } else {
+      setSort({ key: sortKey, dir: 'asc' });
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className={`inline-flex w-full items-center gap-1 transition-colors hover:text-foreground ${
+        align === 'right' ? 'justify-end' : 'justify-start'
+      } ${active ? 'text-foreground' : ''}`}
+    >
+      <span>{children}</span>
+      <Icon className={`h-3 w-3 ${active ? 'opacity-80' : 'opacity-40'}`} />
+    </button>
   );
 }
