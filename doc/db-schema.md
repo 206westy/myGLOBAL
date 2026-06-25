@@ -525,7 +525,8 @@ flowchart LR
 `search_ccb_by_embedding(p_query_embedding vector, ...)`, `mark_ccb_embedding_dirty(p_ccb_id)`.
 
 ### 시스템
-`refresh_all_materialized_views()`, `update_updated_at()` (트리거).
+`refresh_all_materialized_views()`, `update_updated_at()` (트리거),
+`normalize_model_code(text)` (immutable; 모델코드 앞자리 0 제거 — `upsert_lookup_models_batch` 와 임포트가 사용).
 
 ## Orphan / 정리 대상
 
@@ -590,6 +591,7 @@ flowchart TD
 
 ## Recent migrations
 
+- **2026-06-25** `lu_models_zero_padding_dedup` — SAP T-code 별 모델코드 제로패딩 불일치(`033` vs `33`)로 생긴 `lu_models` 유령중복 42쌍 정리. 정규 형태 = **앞자리 0 제거**(`normalize_model_code(text)` 헬퍼 신설). 패딩 쌍둥이 분류값을 정규 행으로 백필 → `model_code` 보유 6개 테이블 전부 정규화 → 고아 패딩 행 삭제. `upsert_lookup_models_batch` 가 `code` 를 항상 정규화 저장하도록 하드닝(임포트 측 `route.ts` 도 파싱 직후 strip — 이중 방어, 중복 재발 차단).
 - **2026-06-24** `content_hash_dedup` / `natural_key_noop_guards` / `drop_sales_forecast_intl` — 임포트 중복 적재 해결. `service_tasks`·`part_usage` 를 `content_hash`(전 업무컬럼 md5) 식별로 전환(기존 중복 정리·`ON CONFLICT(content_hash) DO NOTHING`). 자연키 테이블은 `DO UPDATE … WHERE IS DISTINCT FROM` no-op 가드로 멱등화, `equipment_monthly_metrics` 인덱스 `NULLS NOT DISTINCT`. 미사용 `sales_forecast_intl`(ZSDR0030D) 테이블·RPC·임포트 탭 제거.
 - **2026-06-23** `create_lu_personnel` / `lu_personnel_import_hook` / `holidays` — `lu_personnel` d1 룩업 추가, `upsert_service_tasks_batch` 에 작업자 자동 적재 훅. 글로벌 공휴일 관리.
 - **2026-05-19** `add_branch_id_phase1~3` — (이후 Strategy 폐기로 관련 컬럼/뷰 일부 정리됨)

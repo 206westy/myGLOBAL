@@ -26,6 +26,7 @@ myATHENA3 의 데이터 적재 소스 정리. SAP `mySERVICE` 에서 추출한 C
 - **②③ 둘 다 `service_orders` 로 적재**된다. 셋업오더(`ZCSR0070D_INSTALL`)와 정비오더(`ZCSR0070D_MAINT`)는 CSV 헤더 구성이 달라 별도 T-code 설정을 쓰지만 같은 테이블·같은 `upsert_service_orders_batch` RPC 로 `order_no` 업서트된다.
 - **⑥ `ZCSR0150` 은 unpivot 임포트**다. CSV 의 월별 컬럼(`202401`, `202402`, … 6자리)을 행으로 펼쳐 `(sap_equip_no, year_month, division)` 단위로 적재한다.
 - **룩업 자동 추출**: ①②③④⑤ 임포트 시 CSV 안의 코드/이름 컬럼에서 `lu_*` 룩업(국가·고객·모델·사업유형·작업센터·코스트/액트/워런티/우선순위·결함/원인·자재그룹 등)을 추출해 함께 업서트한다. ⑥⑦⑧ 은 룩업 추출 없음.
+- **모델코드 정규화(중복 방지 키)**: SAP T-code 별로 같은 모델을 다른 제로패딩으로 내보낸다(설비마스터 `033` vs 서비스오더 `33`). 임포트는 파싱 직후 `model_code` 로 매핑되는 모든 컬럼 + `lu_models` 추출의 `Model` 컬럼에서 **앞자리 0을 제거**(`stripLeadingZeros`)해 한 코드로 통일한 뒤 적재한다. DB 측에서도 `upsert_lookup_models_batch` 가 `normalize_model_code()` 로 한 번 더 정규화하므로 `033` 이 직접 들어와도 `33` 과 병합된다. 따라서 `lu_models` 의 사실상 식별 단위는 **정규화된 `code`(= 모델당 1행)** 이다.
 - 모든 임포트 끝에 머티리얼라이즈드 뷰(`mv_monthly_part_stats`, `mv_equipment_monthly_summary`)를 자동 refresh 하고 `import_logs` 에 결과를 남긴다.
 
 ## 관리자 UI 로 관리 (SAP 임포트 아님)
