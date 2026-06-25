@@ -1,6 +1,6 @@
 import { createServiceClient } from "@/lib/supabase/server"
 import { getTcodeConfig } from "@/features/import/lib/tcode-config"
-import { transformRow, unpivotMetricsRow } from "@/features/import/lib/csv-transforms"
+import { transformRow, unpivotMetricsRow, stripLeadingZeros } from "@/features/import/lib/csv-transforms"
 import { extractLookups } from "@/features/import/lib/lookup-extractor"
 import type { ImportEvent, ImportError, TcodeKey } from "@/features/import/lib/types"
 import Papa from "papaparse"
@@ -54,6 +54,26 @@ export async function POST(request: Request) {
           transformHeader: (h) => h.replace(/\u00A0/g, " ").trim(),
         })
         const csvData = parsed.data
+
+        // Normalize model codes before any extraction/upsert. SAP exports the
+        // same model with inconsistent zero-padding ("033" vs "33"), which
+        // created duplicate lu_models rows and split fact-table references.
+        // Detect every CSV column that feeds model_code (fact rows + lu_models
+        // lookup) and strip leading zeros so all variants converge.
+        const modelCodeHeaders = new Set<string>()
+        for (const [csvHeader, dbColumn] of Object.entries(config.csvHeaderMap)) {
+          if (dbColumn === "model_code") modelCodeHeaders.add(csvHeader)
+        }
+        for (const extraction of config.lookupExtractions) {
+          if (extraction.table === "lu_models") modelCodeHeaders.add(extraction.codeColumn)
+        }
+        if (modelCodeHeaders.size > 0) {
+          for (const csvRow of csvData) {
+            for (const header of modelCodeHeaders) {
+              if (csvRow[header] != null) csvRow[header] = stripLeadingZeros(csvRow[header])
+            }
+          }
+        }
 
         // Phase 2: Extract & upsert lookup tables
         send({ type: "phase", phase: "lookup_extraction" })
