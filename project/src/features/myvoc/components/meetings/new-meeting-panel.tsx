@@ -167,9 +167,12 @@ export function NewMeetingPanel() {
       const saved = await createMeeting(form);
 
       for (const { file } of pending) {
-        const safeName = file.name.replace(/[^\w.\-가-힣]/g, '_');
-        const path = `${saved.id}/pre/${crypto.randomUUID()}-${safeName}`;
-        const { error: upErr } = await supabase.storage.from(ATTACH_BUCKET).upload(path, file);
+        const rawExt = file.name.split('.').pop() ?? '';
+        const safeExt = rawExt.replace(/[^a-zA-Z0-9]/g, '');
+        const path = `${saved.id}/pre/${crypto.randomUUID()}${safeExt ? '.' + safeExt : ''}`;
+        const { error: upErr } = await supabase.storage.from(ATTACH_BUCKET).upload(path, file, {
+          contentType: file.type || 'application/octet-stream',
+        });
         if (upErr) throw new Error(`${file.name}: ${upErr.message}`);
         await createAttachment(saved.id, {
           stage: 'pre',
