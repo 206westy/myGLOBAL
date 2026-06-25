@@ -66,6 +66,7 @@ interface Props {
 export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   const attachRef = useRef<AttachmentFieldHandle>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const isResettingRef = useRef(false);
 
   const create = useCreateMeeting();
   const update = useUpdateMeeting();
@@ -96,23 +97,26 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   const { data: customerLines = [], isLoading: lineLoading } =
     useEquipmentCustomerLines(watchCountry || null, watchBT || null, watchCust || null);
 
-  // 국가 변경 → 하위 초기화
+  // 국가 변경 → 하위 초기화 (폼 리셋 중엔 스킵)
   useEffect(() => {
+    if (isResettingRef.current) return;
     form.setValue('business_type_code', '');
     form.setValue('customer_code', '');
     form.setValue('customer_line_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchCountry]);
 
-  // BT 변경 → 고객사/라인 초기화
+  // BT 변경 → 고객사/라인 초기화 (폼 리셋 중엔 스킵)
   useEffect(() => {
+    if (isResettingRef.current) return;
     form.setValue('customer_code', '');
     form.setValue('customer_line_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchBT]);
 
-  // 고객사 변경 → 라인 초기화
+  // 고객사 변경 → 라인 초기화 (폼 리셋 중엔 스킵)
   useEffect(() => {
+    if (isResettingRef.current) return;
     form.setValue('customer_line_code', '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchCust]);
@@ -121,6 +125,7 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
   useEffect(() => {
     if (!open) return;
     setSavedId(null);
+    isResettingRef.current = true;
     if (meeting) {
       form.reset({
         country_code:       meeting.country_code ?? '',
@@ -154,15 +159,30 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
     } else {
       form.reset();
     }
+    setTimeout(() => { isResettingRef.current = false; }, 0);
   }, [open, meeting, seed]);
 
   async function onSubmit(values: FormValues) {
+    const toNull = (v: string | null | undefined) => v || null;
+    const sanitized = {
+      ...values,
+      customer_line_code: toNull(values.customer_line_code),
+      location:           toNull(values.location),
+      created_by:         toNull(values.created_by),
+      customer_contact:   toNull(values.customer_contact),
+      memo:               toNull(values.memo),
+    };
+
     if (meeting) {
-      await update.mutateAsync({ id: meeting.id, input: values as VocMeetingUpdate });
+      await update.mutateAsync({ id: meeting.id, input: sanitized as VocMeetingUpdate });
       await attachRef.current?.flush(meeting.id);
       onClose();
     } else {
-      const saved = await create.mutateAsync(values as unknown as VocMeetingCreate);
+      const createInput: VocMeetingCreate = {
+        ...(sanitized as unknown as VocMeetingCreate),
+        ...(seed?.series_id ? { series_id: seed.series_id } : {}),
+      };
+      const saved = await create.mutateAsync(createInput);
       setSavedId(saved.id);
       await attachRef.current?.flush(saved.id);
       onClose();
