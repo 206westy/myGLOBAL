@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -659,13 +659,33 @@ function PersonnelAutocomplete({
       .slice(0, 10);
   }, [value, options]);
 
-  const exactMatch = useMemo(
-    () => options.some((o) => o.name === value),
+  const exactMatches = useMemo(
+    () => options.filter((o) => o.name === value),
     [options, value],
   );
+  const singleExactMatch = exactMatches.length === 1 ? exactMatches[0] : null;
+  const hasExactMatch = exactMatches.length > 0;
+
+  // 정확히 1명 일치 → 자동 채움 (동명이인이면 dropdown 유지)
+  const onPickRef = useRef(onPick);
+  useEffect(() => {
+    onPickRef.current = onPick;
+  }, [onPick]);
+  const lastAutoPickedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (singleExactMatch && value !== lastAutoPickedRef.current) {
+      onPickRef.current(singleExactMatch);
+      lastAutoPickedRef.current = value;
+    } else if (!hasExactMatch) {
+      lastAutoPickedRef.current = null;
+    }
+  }, [singleExactMatch, hasExactMatch, value]);
 
   const showDropdown =
-    focused && matches.length > 0 && !exactMatch && options.length > 0;
+    focused &&
+    matches.length > 0 &&
+    !singleExactMatch &&
+    options.length > 0;
 
   return (
     <div className="relative">
@@ -677,7 +697,7 @@ function PersonnelAutocomplete({
         placeholder="Name or worker ID"
         autoComplete="off"
       />
-      {exactMatch && (
+      {hasExactMatch && (
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-emerald-600">
           <Check className="h-4 w-4" />
         </span>

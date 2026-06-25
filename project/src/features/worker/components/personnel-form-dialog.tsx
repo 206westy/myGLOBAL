@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,7 +53,7 @@ interface Props {
   initial?: Personnel | null;
 }
 
-// 부서 (subsidiary) 선택지 — 신규 표준 코드 + SAP 임포트 기존 코드
+// 부서 (subsidiary) 선택지 — 신규 표준 코드 + SAP 임포트 기존 코드 + 기타
 const SUBSIDIARY_OPTIONS: string[] = [
   ...Array.from({ length: 12 }, (_, i) => `PE${i + 1}`),  // PE1~PE12
   ...Array.from({ length: 4 }, (_, i) => `GB${i + 1}`),   // GB1~GB4
@@ -62,6 +62,8 @@ const SUBSIDIARY_OPTIONS: string[] = [
   'PEE1 G',
   'PEE2 G',
   'HR G',
+  // 주재원 분류
+  'Expatriate',
 ];
 
 const EMPTY: PersonnelFormValues = {
@@ -521,6 +523,7 @@ function DateField({
 // 이름 자동완성 — lu_personnel 에서 매칭되는 이름/사번을 입력 아래 드롭다운으로 표시.
 // 선택 시 onPick 호출 → 부모가 worker_id / company / company_code 자동 채움.
 // 매칭 안 되면 그냥 타이핑 한 값이 그대로 저장됨 (free text).
+// 동명이인 없이 정확히 1명 일치하면 자동 onPick (full name 직접 타이핑 시나리오 지원).
 function NameAutocomplete({
   value,
   onChange,
@@ -546,14 +549,35 @@ function NameAutocomplete({
       .slice(0, 10);
   }, [value, options]);
 
-  // 정확히 같은 이름이 옵션에 있으면 (이미 선택했거나 그대로 일치) 드롭다운 숨김
-  const exactMatch = useMemo(
-    () => options.some((o) => o.name === value),
+  // 정확히 같은 이름인 옵션들 — 동명이인 대응
+  const exactMatches = useMemo(
+    () => options.filter((o) => o.name === value),
     [options, value],
   );
+  const singleExactMatch = exactMatches.length === 1 ? exactMatches[0] : null;
+  const hasExactMatch = exactMatches.length > 0;
 
+  // 정확히 1명 일치 → 자동 채움 (동명이인이면 사용자가 직접 선택하도록 dropdown 유지)
+  const onPickRef = useRef(onPick);
+  useEffect(() => {
+    onPickRef.current = onPick;
+  }, [onPick]);
+  const lastAutoPickedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (singleExactMatch && value !== lastAutoPickedRef.current) {
+      onPickRef.current(singleExactMatch);
+      lastAutoPickedRef.current = value;
+    } else if (!hasExactMatch) {
+      lastAutoPickedRef.current = null;
+    }
+  }, [singleExactMatch, hasExactMatch, value]);
+
+  // 동명이인 (2명 이상 정확 일치) → dropdown 유지, 단일 정확 일치 → dropdown 숨김 (이미 자동 채움됨)
   const showDropdown =
-    focused && matches.length > 0 && !exactMatch && options.length > 0;
+    focused &&
+    matches.length > 0 &&
+    !singleExactMatch &&
+    options.length > 0;
 
   return (
     <div className="relative">
@@ -565,7 +589,7 @@ function NameAutocomplete({
         onBlur={() => setTimeout(() => setFocused(false), 150)}
         autoComplete="off"
       />
-      {exactMatch && (
+      {hasExactMatch && (
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-emerald-600">
           <Check className="h-4 w-4" />
         </span>
