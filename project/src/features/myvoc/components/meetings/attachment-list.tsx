@@ -41,8 +41,11 @@ export function AttachmentList({ attachments, readonly }: Props) {
       const link = document.createElement('a');
       link.href = objUrl;
       link.download = a.file_name;
+      link.style.display = 'none';
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(objUrl);
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 100);
     } catch {
       toast({ title: '다운로드 오류', description: '파일을 가져올 수 없습니다.', variant: 'destructive' });
     }
