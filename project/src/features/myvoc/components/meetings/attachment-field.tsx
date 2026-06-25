@@ -53,7 +53,9 @@ const AttachmentField = forwardRef<AttachmentFieldHandle, Props>(
     async function flush(id: string) {
       if (!pending.length) return;
       for (const { file } of pending) {
-        const safeName = file.name.replace(/[^\w.\-]/g, '_');
+        const safeName = file.name
+          .replace(/[^a-zA-Z0-9.\-]/g, '_')
+          .replace(/_+/g, '_');
         const path = `${id}/${stage}/${crypto.randomUUID()}-${safeName}`;
         const { error: upErr } = await supabase.storage
           .from(ATTACH_BUCKET)
