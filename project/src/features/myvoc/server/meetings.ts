@@ -8,6 +8,11 @@ import type {
 } from '../lib/types';
 
 // BE 계층: voc_meetings 의 DB 접근을 여기서만 소유한다. (route handler 만 호출)
+//
+// lu_* 룩업은 lookup 스키마로 분리됐고, PostgREST(14)는 스키마 경계를 넘는
+// 임베드를 지원하지 않는다(부모 voc_meetings 는 public). 따라서 미팅은 단독으로
+// 조회하고, 룩업 이름은 lookup 스키마에서 따로 읽어 코드→이름 맵으로 합친다.
+// (voc_meeting_attachments 는 public 이라 그대로 임베드 가능)
 
 const TABLE = 'voc_meetings';
 
@@ -32,52 +37,84 @@ type RawMeeting = {
   series_id: string | null;
   created_at: string;
   updated_at: string;
-  business_type: { code: string; name: string } | null;
-  customer: { code: string; name: string; country_code: string | null } | null;
-  customer_line: { code: string; name: string } | null;
-  country: { code: string; name_ko: string | null } | null;
   attachments: VocMeeting['attachments'];
 };
 
-function flattenMeeting(raw: RawMeeting): VocMeeting {
+const SELECT_QUERY = `
+  *,
+  attachments:voc_meeting_attachments(*)
+`;
+
+interface LookupNames {
+  businessTypes: Map<string, string>;
+  customers: Map<string, string>;
+  customerLines: Map<string, string>;
+  countries: Map<string, string | null>;
+}
+
+type ServiceClient = ReturnType<typeof createServiceClient>;
+
+async function loadLookupNames(supabase: ServiceClient): Promise<LookupNames> {
+  const lookup = supabase.schema('lookup');
+  const [bt, cust, line, country] = await Promise.all([
+    lookup.from('lu_business_types').select('code, name'),
+    lookup.from('lu_customers').select('code, name'),
+    lookup.from('lu_customer_lines').select('code, name'),
+    lookup.from('lu_countries').select('code, name_ko'),
+  ]);
+  const firstError = bt.error ?? cust.error ?? line.error ?? country.error;
+  if (firstError) throw firstError;
+
+  const toMap = (rows: any[], valueKey: string) =>
+    new Map((rows ?? []).map((r: any) => [r.code, r[valueKey]] as [string, string]));
+
+  return {
+    businessTypes: toMap(bt.data, 'name'),
+    customers: toMap(cust.data, 'name'),
+    customerLines: toMap(line.data, 'name'),
+    countries: toMap(country.data, 'name_ko'),
+  };
+}
+
+function flattenMeeting(raw: RawMeeting, names: LookupNames): VocMeeting {
   return {
     ...raw,
-    business_type_name: raw.business_type?.name ?? null,
-    customer_name: raw.customer?.name ?? null,
-    customer_line_name: raw.customer_line?.name ?? null,
-    country_name: raw.country?.name_ko ?? null,
+    business_type_name: raw.business_type_code
+      ? names.businessTypes.get(raw.business_type_code) ?? null
+      : null,
+    customer_name: raw.customer_code
+      ? names.customers.get(raw.customer_code) ?? null
+      : null,
+    customer_line_name: raw.customer_line_code
+      ? names.customerLines.get(raw.customer_line_code) ?? null
+      : null,
+    country_name: raw.country_code
+      ? names.countries.get(raw.country_code) ?? null
+      : null,
     attachments: raw.attachments ?? [],
   };
 }
 
-const SELECT_QUERY = `
-  *,
-  business_type:lu_business_types(code, name),
-  customer:lu_customers(code, name, country_code),
-  customer_line:lu_customer_lines(code, name),
-  country:lu_countries(code, name_ko),
-  attachments:voc_meeting_attachments(*)
-`;
-
 export async function listMeetings(): Promise<VocMeeting[]> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(SELECT_QUERY)
-    .order('meeting_date', { ascending: false });
-  if (error) throw error;
-  return ((data ?? []) as unknown as RawMeeting[]).map(flattenMeeting);
+  const [meetings, names] = await Promise.all([
+    supabase.from(TABLE).select(SELECT_QUERY).order('meeting_date', { ascending: false }),
+    loadLookupNames(supabase),
+  ]);
+  if (meetings.error) throw meetings.error;
+  return ((meetings.data ?? []) as unknown as RawMeeting[]).map((raw) =>
+    flattenMeeting(raw, names),
+  );
 }
 
 export async function getMeeting(id: string): Promise<VocMeeting> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(SELECT_QUERY)
-    .eq('id', id)
-    .single();
-  if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  const [meeting, names] = await Promise.all([
+    supabase.from(TABLE).select(SELECT_QUERY).eq('id', id).single(),
+    loadLookupNames(supabase),
+  ]);
+  if (meeting.error) throw meeting.error;
+  return flattenMeeting(meeting.data as unknown as RawMeeting, names);
 }
 
 export async function insertMeeting(input: VocMeetingCreate): Promise<VocMeeting> {
@@ -88,7 +125,8 @@ export async function insertMeeting(input: VocMeetingCreate): Promise<VocMeeting
     .select(SELECT_QUERY)
     .single();
   if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  const names = await loadLookupNames(supabase);
+  return flattenMeeting(data as unknown as RawMeeting, names);
 }
 
 export async function patchMeeting(
@@ -103,7 +141,8 @@ export async function patchMeeting(
     .select(SELECT_QUERY)
     .single();
   if (error) throw error;
-  return flattenMeeting(data as unknown as RawMeeting);
+  const names = await loadLookupNames(supabase);
+  return flattenMeeting(data as unknown as RawMeeting, names);
 }
 
 export async function removeMeeting(id: string): Promise<void> {
