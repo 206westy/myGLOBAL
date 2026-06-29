@@ -13,6 +13,7 @@ export interface CountryOption {
 export async function listBusinessTypes(): Promise<BusinessType[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
+    .schema('lookup')
     .from('lu_business_types')
     .select('code, name')
     .order('code', { ascending: true });
@@ -23,6 +24,7 @@ export async function listBusinessTypes(): Promise<BusinessType[]> {
 export async function listCustomers(): Promise<LuCustomer[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
+    .schema('lookup')
     .from('lu_customers')
     .select('code, name, country_code')
     .order('name', { ascending: true });
@@ -33,6 +35,7 @@ export async function listCustomers(): Promise<LuCustomer[]> {
 export async function listCustomerLines(): Promise<LuCustomerLine[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
+    .schema('lookup')
     .from('lu_customer_lines')
     .select('code, name, customer_code')
     .order('name', { ascending: true });

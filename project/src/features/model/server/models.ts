@@ -14,6 +14,7 @@ export async function listModelRows(): Promise<ModelRow[]> {
 
   // 1) lu_models 의 name 전부 조회 → 메모리에서 distinct + 카운트
   const { data: models, error: mErr } = await supabase
+    .schema('lookup')
     .from('lu_models')
     .select('name');
   if (mErr) throw mErr;

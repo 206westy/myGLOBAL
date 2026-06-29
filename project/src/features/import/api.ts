@@ -1,12 +1,12 @@
 'use client';
 
-import type { ImportLogEntry } from './lib/types';
+import type { ImportLogEntry, ImportResetResult } from './lib/types';
 
 // tier 1 (FE 데이터 클라이언트): import 조회는 route handler(BFF)를 fetch 한다.
 // (CSV 업로드 SSE 는 lib/import-client.ts 가 담당)
 
-async function jsonFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   if (!res.ok) {
     let msg = `요청 실패 (${res.status})`;
     try {
@@ -35,4 +35,9 @@ export async function fetchImportStatus(
 
 export async function fetchImportHistory(): Promise<ImportLogEntry[]> {
   return jsonFetch<ImportLogEntry[]>('/api/import/history');
+}
+
+// D0 임포트 팩트 초기화(파괴적). lu_* 룩업/D2 커스텀은 보존된다.
+export async function resetImportData(): Promise<ImportResetResult> {
+  return jsonFetch<ImportResetResult>('/api/import/reset', { method: 'POST' });
 }

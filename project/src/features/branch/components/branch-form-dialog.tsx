@@ -47,7 +47,7 @@ interface Props {
 const EMPTY: BranchFormValues = {
   customer_line_name: '',
   office: '',
-  rision: '',
+  region: '',
   country_code: '',
 };
 
@@ -55,7 +55,7 @@ function toForm(b: Branch): BranchFormValues {
   return {
     customer_line_name: b.customer_line_name ?? '',
     office: b.office ?? '',
-    rision: b.rision ?? '',
+    region: b.region ?? '',
     country_code: b.country_code ?? '',
   };
 }
@@ -148,15 +148,15 @@ export function BranchFormDialog({ open, onOpenChange, initial }: Props) {
 
             <FormField
               control={form.control}
-              name="rision"
+              name="region"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Rision</FormLabel>
+                  <FormLabel>Region</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       value={field.value ?? ''}
-                      placeholder="Rision 명칭"
+                      placeholder="Region 명칭"
                     />
                   </FormControl>
                   <FormMessage />

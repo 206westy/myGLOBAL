@@ -95,6 +95,7 @@ export interface CountryOption {
 export async function listCountries(): Promise<CountryOption[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
+    .schema('lookup')
     .from('lu_countries')
     .select('code, name_ko')
     .order('code', { ascending: true });

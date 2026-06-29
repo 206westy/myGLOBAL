@@ -196,6 +196,7 @@ export interface BusinessTypeOption {
 export async function listBusinessTypes(): Promise<BusinessTypeOption[]> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
+    .schema('lookup')
     .from('lu_business_types')
     .select('code, name')
     .order('code', { ascending: true });
@@ -218,6 +219,7 @@ export async function listLuPersonnel(): Promise<LuPersonnelOption[]> {
   const supabase = createServiceClient();
   const [personnelRes, normsRes] = await Promise.all([
     supabase
+      .schema('lookup')
       .from('lu_personnel')
       .select('worker_id, name, company, company_code')
       .order('name', { ascending: true }),

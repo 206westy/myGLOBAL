@@ -158,7 +158,7 @@ use following libraries for specific functionalities:
 
 - if you need to add new table, please create migration. A teammate applies it live in the Supabase Studio SQL editor.
 - do NOT apply migrations yourself (no `npx supabase db reset` / `migration up`); just write the SQL file and report it's ready — don't ask "shall I apply it to the DB?".
-- do not run supabase locally; do not use the Supabase MCP. Read-only inspection via `psql` (127.0.0.1:54322) is fine.
+- team-shared remote Supabase (self-hosted, `192.168.21.132`); do not use the Supabase MCP. Read-only inspection via `psql` (192.168.21.132:55322, postgres/postgres) is fine. Schemas: `raw`(D0 facts) / `lookup`(lu_*) / `public`(D2 custom·MV). raw·lookup are client read-only (writes only via import SECURITY DEFINER RPCs) — read them with `supabase.schema('raw'|'lookup').from(...)`.
 - store migration query for `.sql` file. in /supabase/migrations/
 
 ## Documentation Sync (API / DB) — 필수

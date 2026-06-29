@@ -19,6 +19,7 @@ export async function listCompanyRows(): Promise<CompanyRow[]> {
 
   // 1) lu_personnel 에서 company 모두 조회 → 메모리에서 distinct + 카운트
   const { data: personnel, error: pErr } = await supabase
+    .schema('lookup')
     .from('lu_personnel')
     .select('company');
   if (pErr) throw pErr;

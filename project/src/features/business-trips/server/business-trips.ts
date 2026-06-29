@@ -76,6 +76,7 @@ export async function listModelLookup(): Promise<ModelLookupOption[]> {
   const supabase = createServiceClient();
   const [modelsRes, seriesRes] = await Promise.all([
     supabase
+      .schema('lookup')
       .from('lu_models')
       .select('name, business_type_code')
       .order('name', { ascending: true }),

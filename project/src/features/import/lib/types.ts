@@ -102,6 +102,19 @@ export interface ImportState {
   importHistory: ImportLogEntry[]
 }
 
+// reset_import_data() RPC 결과: 비우기 전 각 테이블의 행 수.
+export interface ImportResetResult {
+  cleared: {
+    equipment: number
+    service_orders: number
+    service_tasks: number
+    part_usage: number
+    equipment_monthly_metrics: number
+    sales_forecast_domestic: number
+    import_logs: number
+  }
+}
+
 export interface ImportLogEntry {
   id: string
   tcode: string

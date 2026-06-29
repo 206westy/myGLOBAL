@@ -2,7 +2,7 @@ export interface Branch {
   id: string;
   customer_line_name: string;
   office: string | null;
-  rision: string | null;
+  region: string | null;
   country_code: string | null;
   imported_at: string;
   updated_at: string;
