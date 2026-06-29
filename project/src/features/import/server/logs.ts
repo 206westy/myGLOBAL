@@ -31,6 +31,7 @@ export async function getImportStatusData(
   const supabase = createServiceClient();
   const [metricsRes, logRes] = await Promise.all([
     supabase
+      .schema('raw')
       .from('equipment_monthly_metrics')
       .select('id', { head: true, count: 'exact' })
       .eq('year_month', previousMonthYM),

@@ -75,7 +75,8 @@ These are non-obvious conventions enforced in this repo:
   ```
   npx shadcn@latest add <component>
   ```
-- **Supabase:** 이 프로젝트는 **로컬 Supabase**를 사용한다. Supabase MCP 도구(`mcp__claude_ai_Supabase__*`)를 절대 사용하지 말 것. 스키마 분석·조회는 `psql`(host: 127.0.0.1, port: 54322, user: postgres, password: postgres)로 한다.
+- **Supabase:** 이 프로젝트는 **팀 공유 원격 Supabase**(셀프호스팅 Docker, `192.168.21.132`)를 사용한다. Supabase MCP 도구(`mcp__claude_ai_Supabase__*`)를 절대 사용하지 말 것. 스키마 분석·조회는 `psql`(host: 192.168.21.132, port: 55322, user: postgres, password: postgres)로 한다. 앱 REST 는 `http://192.168.21.132:55321`(`.env.local`).
+  - **스키마 분리(2026-06-29~)**: D0 팩트→`raw`, `lu_*` 룩업→`lookup`, 나머지(D2 커스텀·MV·시스템)→`public`. **raw·lookup 은 클라이언트 읽기 전용**(쓰기·변경은 임포트 `SECURITY DEFINER` RPC 로만). 앱에서 raw/lookup 테이블은 `supabase.schema('raw'|'lookup').from(...)` 로 읽는다. 상세는 `doc/db-schema.md`.
   - **마이그레이션 적용은 Claude가 직접 하지 않는다.** `npx supabase db reset` / `migration up` 등으로 직접 적용하지 말 것. SQL 파일만 `supabase/migrations/`에 작성하면, **동료 개발자가 Supabase Studio의 SQL editor에서 실시간으로 직접 적용**한다.
   - 따라서 마이그레이션 작업 후 "DB에 적용할까요?"라고 묻지 말고, 마이그레이션 파일 작성 완료만 보고할 것.
 - **Korean text:** after generating code, verify no Korean characters are mojibake under UTF-8 and fix any that are.

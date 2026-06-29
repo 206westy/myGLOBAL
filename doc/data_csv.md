@@ -26,8 +26,19 @@ myATHENA3 의 데이터 적재 소스 정리. SAP `mySERVICE` 에서 추출한 C
 - **②③ 둘 다 `service_orders` 로 적재**된다. 셋업오더(`ZCSR0070D_INSTALL`)와 정비오더(`ZCSR0070D_MAINT`)는 CSV 헤더 구성이 달라 별도 T-code 설정을 쓰지만 같은 테이블·같은 `upsert_service_orders_batch` RPC 로 `order_no` 업서트된다.
 - **⑥ `ZCSR0150` 은 unpivot 임포트**다. CSV 의 월별 컬럼(`202401`, `202402`, … 6자리)을 행으로 펼쳐 `(sap_equip_no, year_month, division)` 단위로 적재한다.
 - **룩업 자동 추출**: ①②③④⑤ 임포트 시 CSV 안의 코드/이름 컬럼에서 `lu_*` 룩업(국가·고객·모델·사업유형·작업센터·코스트/액트/워런티/우선순위·결함/원인·자재그룹 등)을 추출해 함께 업서트한다. ⑥⑦⑧ 은 룩업 추출 없음.
+- **스키마 분리(2026-06-29)**: D0 팩트는 `raw` 스키마, `lu_*` 룩업은 `lookup` 스키마에 있다. 둘 다 **역할에겐 읽기 전용**이고, 임포트의 업서트 RPC(`SECURITY DEFINER`)만 쓰기·변경한다. 즉 "임포트로는 쓰기/변경, 클라이언트는 읽기만"이 DB 권한으로 강제된다. 상세는 [`db-schema.md`](./db-schema.md)의 물리 스키마 분리 표 참고.
 - **모델코드 정규화(중복 방지 키)**: SAP T-code 별로 같은 모델을 다른 제로패딩으로 내보낸다(설비마스터 `033` vs 서비스오더 `33`). 임포트는 파싱 직후 `model_code` 로 매핑되는 모든 컬럼 + `lu_models` 추출의 `Model` 컬럼에서 **앞자리 0을 제거**(`stripLeadingZeros`)해 한 코드로 통일한 뒤 적재한다. DB 측에서도 `upsert_lookup_models_batch` 가 `normalize_model_code()` 로 한 번 더 정규화하므로 `033` 이 직접 들어와도 `33` 과 병합된다. 따라서 `lu_models` 의 사실상 식별 단위는 **정규화된 `code`(= 모델당 1행)** 이다.
 - 모든 임포트 끝에 머티리얼라이즈드 뷰(`mv_monthly_part_stats`, `mv_equipment_monthly_summary`)를 자동 refresh 하고 `import_logs` 에 결과를 남긴다.
+
+### 데이터 초기화 (reset)
+
+`/admin/import` 의 **"데이터 초기화"** 버튼 → `POST /api/import/reset` → `reset_import_data()` RPC.
+
+- **비움**: D0 팩트 6개(`equipment`·`service_orders`·`service_tasks`·`part_usage`·`equipment_monthly_metrics`·`sales_forecast_domestic`) + `import_logs`. (= 임포트가 채우는 데이터 전부)
+- **보존**: D1 룩업(`lu_*`) 전부 + D2 커스텀(personnel/branches/voc/model_series/company_normalizations/ccb).
+- MV 2개는 truncate 가 아니라 refresh 로 빈 D0 와 동기화(파생 캐시).
+- 룩업은 D0 가 비어도 그대로 남고, **다음 임포트 때 바뀐 명칭만** `ON CONFLICT DO UPDATE` 로 자동 갱신된다. 룩업을 안 지우는 이유는 차원 보존 + D2 의 FK 참조(personnel_divisions=RESTRICT, branches/voc=SET NULL) 손상 방지.
+- 용도: 임포트 로직을 반복 임포트/초기화하며 최적화·검증할 때 깨끗한 D0 상태로 되돌리기.
 
 ## 관리자 UI 로 관리 (SAP 임포트 아님)
 

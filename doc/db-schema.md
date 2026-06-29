@@ -1,6 +1,6 @@
 # myATHENA3 Database Schema
 
-> 로컬 Supabase(`127.0.0.1:54322`) 실제 스키마 기준. 행 수는 현재 로컬 DB snapshot 값이며 환경마다 다를 수 있다.
+> 팀 공유 원격 Supabase(`192.168.21.132:55322`) 실제 스키마 기준. 행 수는 snapshot 값이며 환경마다 다를 수 있다.
 > 갱신: 2026-06-24 (D0/D1/D2 계층 분류 반영, `sales_forecast_intl` 폐기·`content_hash` 식별 반영).
 
 ## 데이터 계층 (D0 / D1 / D2)
@@ -10,6 +10,19 @@
 - **D0 — Raw 임포트 팩트**: SAP CSV 를 `/admin/import` 로 올리면 변환 없이 그대로 업서트되는 팩트 테이블. 사용자가 직접 수정하지 않는다(임포트가 곧 진실).
 - **D1 — 임포트 파생 룩업(차원)**: 임포트 시 D0 CSV 의 코드/이름 컬럼에서 **자동 추출·업서트**되는 `lu_*` 룩업, 또는 임포트 훅으로 자동 적재되는 룩업. 코드↔명칭 차원.
 - **D2 — 커스텀/비즈니스 테이블**: D1 룩업을 **참조·조회**하면서 앱/관리자 UI 의 비즈니스 로직으로 **CRUD** 하는 테이블. 임포트 대상이 아니다.
+
+> **물리 스키마 분리 (2026-06-29)**: 이 논리 계층을 Postgres 스키마로 물리 분리했다.
+> | 스키마 | 내용 | 쓰기 권한 |
+> |--------|------|-----------|
+> | `raw` | D0 팩트 6개 | **임포트 RPC(`SECURITY DEFINER`)만**. 역할(anon·authenticated·service_role)은 SELECT 만 |
+> | `lookup` | D1 룩업 `lu_*` (`rename_rision_to_region` 후 23개; lu_rision 제외) | **임포트 RPC(`SECURITY DEFINER`)만**. 역할은 SELECT 만 |
+> | `public` | D2 커스텀(`region` 포함) + MV + 시스템(import_logs·users 등) | 기존대로(커스텀은 CRUD) |
+>
+> **불변식**: *"임포트로는 쓰기·변경 가능 / 클라이언트는 읽기 전용"*. raw·lookup 에는 어떤 역할에도 INSERT/UPDATE/DELETE 를 부여하지 않고, 쓰기·변경(`ON CONFLICT DO UPDATE`)은 `SECURITY DEFINER` 임포트 RPC(owner=postgres)로만 통과한다 → 여러 명이 작업해도 D0/룩업을 실수로 못 바꾼다. **RPC 우회도 차단**: 쓰기/변경 RPC 의 EXECUTE 는 service_role(서버=임포트)에만, anon·authenticated 회수(`restrict_write_rpc_execute`).
+>
+> **앱 접근**: supabase-js 는 PostgREST 경유라, raw/lookup 테이블 읽기는 `supabase.schema('raw'|'lookup').from(...)` 로 호출한다(서버 코드 11곳). 교차 스키마 FK(D2→lookup, raw→lookup) 41개는 `SET SCHEMA` 가 자동 보존. MV 2개는 public 에 남고 OID 의존성으로 유효.
+>
+> ⚠️ **운영(동료) 적용 필수**: self-hosted PostgREST 노출 스키마에 `raw,lookup` 추가 후 rest 재시작(`PGRST_DB_SCHEMAS=public,storage,graphql_public,raw,lookup` 또는 Studio→API→Exposed schemas). 없으면 `.schema()` 호출이 404.
 
 ### D0 — Raw 임포트 팩트 (6) — CSV → upsert
 | 테이블 | T-code | 업서트 키 | 비고 |
@@ -30,6 +43,8 @@
 | orphan(미사용) | `lu_wo_types` (0행 → 정리 대상) |
 
 > D1 룩업은 모두 `code` PK. 임포트 시 `on conflict (code) do update set name=…` 으로 명칭만 최신화되어 중복이 생기지 않는다.
+>
+> **불변식 — lu_* 는 "임포트 시에만 쓰기, 그 외 전부 읽기 전용"**: 앱/관리자 UI(model·worker·company·branch·myvoc·business-trips·holidays)는 lu_* 를 **`.select` 로만** 읽는다. 커스텀 기능이 들고 있는 자기 데이터는 별도 D2 테이블(`model_series`·`company_normalizations` 등)에 두고 lu_* 를 **이름값으로 느슨 참조**한다(FK 아님, lu_* 가 비어도 orphan 으로 생존). 따라서 lu_* 의 유일한 쓰기 경로는 임포트(추출 upsert RPC + `lu_personnel` 임포트 훅)뿐이다.
 
 ### D2 — 커스텀/비즈니스 테이블 — D1 룩업 참조 + CRUD
 | 테이블 | 용도 / 관리 화면 | 참조 D1 룩업 |
@@ -526,7 +541,10 @@ flowchart LR
 
 ### 시스템
 `refresh_all_materialized_views()`, `update_updated_at()` (트리거),
-`normalize_model_code(text)` (immutable; 모델코드 앞자리 0 제거 — `upsert_lookup_models_batch` 와 임포트가 사용).
+`normalize_model_code(text)` (immutable; 모델코드 앞자리 0 제거 — `upsert_lookup_models_batch` 와 임포트가 사용),
+`reset_import_data()` (D0 팩트 6개 + `import_logs` TRUNCATE → MV refresh. **lu_*/D2 는 보존**. 임포트 반복 테스트용. `/admin/import` 의 "데이터 초기화" 버튼이 호출).
+
+> **`reset_import_data()` 범위**: 비움 = D0 팩트(`equipment`·`service_orders`·`service_tasks`·`part_usage`·`equipment_monthly_metrics`·`sales_forecast_domestic`) + `import_logs`. 보존 = lu_* 룩업 전부 + D2 커스텀(personnel/branches/voc/model_series/company_normalizations/ccb). MV 2개는 truncate 대상이 아니라 refresh 로 빈 D0 와 동기화된다(파생 캐시이므로). 룩업을 안 지우는 이유: ①차원 보존 ②D2 FK 참조(personnel_divisions=RESTRICT, branches/voc=SET NULL) 손상 방지 ③다음 임포트가 `ON CONFLICT DO UPDATE` 로 바뀐 값만 멱등 갱신.
 
 ## Orphan / 정리 대상
 
@@ -591,6 +609,11 @@ flowchart TD
 
 ## Recent migrations
 
+- **2026-06-29** `rename_rision_to_region` — `lu_rision`(임포트 파생 아님·관리자 수기 관리) 를 `lookup` 에서 빼 `public.region` 으로 이동·개명(컬럼 `rision`→`region` 등). `branches.rision`→`branches.region`. region 은 D2 public 쓰기가능(service_role). 앱 branch 기능 코드 전부 `rision`→`region`. (lu_rision 은 정의 마이그레이션 없이 Studio 생성 → DO 블록으로 존재 시 이동·없으면 생성.)
+- **2026-06-29** `restrict_write_rpc_execute` — 쓰기/변경 RPC(`upsert_*_batch`·`reset_import_data`·`refresh_all_materialized_views`·`mark_ccb_embedding_dirty` 18개) EXECUTE 를 anon·authenticated 에서 회수, service_role 만 부여. 이유: SECURITY DEFINER RPC 가 클라이언트 read-only 불변식을 REST 로 우회하는 구멍 차단. 앱 임포트/초기화는 BFF(service_role)라 그대로 동작.
+- **2026-06-29** `postgrest_expose_raw_lookup` — `alter role authenticator set pgrst.db_schemas='public, graphql_public, raw, lookup'` + `notify pgrst,'reload config'`·`'reload schema'`. supabase-js `.schema('raw'|'lookup')` 가 REST 로 동작하게. (없으면 PGRST106/205.)
+- **2026-06-29** `schema_split` (1/2 `move_and_grants`, 2/2 `function_search_path`) — 논리 계층 D0/D1/D2 를 물리 스키마로 분리. D0 6개→`raw`, `lu_*` 24개→`lookup`(`ALTER TABLE SET SCHEMA`, FK·인덱스·트리거·MV 의존성 보존). raw·lookup 는 역할에게 **읽기 전용**(insert/update/delete revoke + select grant + default privileges), 쓰기는 임포트 RPC 를 `SECURITY DEFINER`+`search_path=public,raw,lookup` 로 통과. 앱 서버 `.from()` 11곳을 `.schema('raw'|'lookup')` 로 수정. **운영**: PostgREST 노출 스키마에 `raw,lookup` 추가 필요.
+- **2026-06-29** `reset_import_data` — D0 임포트 데이터 초기화 RPC `reset_import_data()` 신설. D0 팩트 6개 + `import_logs` 만 TRUNCATE 후 MV refresh, lu_*/D2 는 보존. `/admin/import` "데이터 초기화" 버튼(BFF `POST /api/import/reset` → `features/import/server/reset.ts`). 임포트 기능 반복 테스트/최적화용. lu_* 읽기전용 불변식을 코드/문서에 명문화.
 - **2026-06-25** `lu_models_zero_padding_dedup` — SAP T-code 별 모델코드 제로패딩 불일치(`033` vs `33`)로 생긴 `lu_models` 유령중복 42쌍 정리. 정규 형태 = **앞자리 0 제거**(`normalize_model_code(text)` 헬퍼 신설). 패딩 쌍둥이 분류값을 정규 행으로 백필 → `model_code` 보유 6개 테이블 전부 정규화 → 고아 패딩 행 삭제. `upsert_lookup_models_batch` 가 `code` 를 항상 정규화 저장하도록 하드닝(임포트 측 `route.ts` 도 파싱 직후 strip — 이중 방어, 중복 재발 차단).
 - **2026-06-24** `content_hash_dedup` / `natural_key_noop_guards` / `drop_sales_forecast_intl` — 임포트 중복 적재 해결. `service_tasks`·`part_usage` 를 `content_hash`(전 업무컬럼 md5) 식별로 전환(기존 중복 정리·`ON CONFLICT(content_hash) DO NOTHING`). 자연키 테이블은 `DO UPDATE … WHERE IS DISTINCT FROM` no-op 가드로 멱등화, `equipment_monthly_metrics` 인덱스 `NULLS NOT DISTINCT`. 미사용 `sales_forecast_intl`(ZSDR0030D) 테이블·RPC·임포트 탭 제거.
 - **2026-06-23** `create_lu_personnel` / `lu_personnel_import_hook` / `holidays` — `lu_personnel` d1 룩업 추가, `upsert_service_tasks_batch` 에 작업자 자동 적재 훅. 글로벌 공휴일 관리.
