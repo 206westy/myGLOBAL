@@ -129,8 +129,7 @@ export function MeetingList() {
   const del = useDeleteMeeting();
   const upd = useUpdateMeeting();
 
-  const initialTab = searchParams.get('tab') === 'completed' ? 'completed' : 'upcoming';
-  const [tab, setTab] = useState<'upcoming' | 'completed'>(initialTab);
+  const tab = searchParams.get('tab') === 'completed' ? 'completed' : 'upcoming';
   const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
   const filter = useMemo(
     () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
@@ -229,12 +228,14 @@ export function MeetingList() {
       business_type_code: src.business_type_code,
       customer_code:      src.customer_code,
       customer_line_code: src.customer_line_code,
+      location:           src.location,
+      created_by:         src.created_by,
       customer_contact:   src.customer_contact,
       title:              src.title,
       meeting_type:       '후속 미팅',
     });
     setShowDetail(false);
-    setShowFollowUp(true);
+    setTimeout(() => setShowFollowUp(true), 300);
   }
 
   const toggle = (id: string) =>
@@ -264,7 +265,7 @@ export function MeetingList() {
       <VocFilterBar />
 
       {/* 탭 */}
-      <Tabs value={tab} onValueChange={(v) => setTab(v as 'upcoming' | 'completed')}>
+      <Tabs value={tab} onValueChange={(v) => router.push(`/workspace/myvoc/meetings?tab=${v}`)}>
         <TabsList>
           <TabsTrigger value="upcoming">예정 ({upcoming.length})</TabsTrigger>
           <TabsTrigger value="completed">완료 ({completed.length})</TabsTrigger>
@@ -342,8 +343,8 @@ export function MeetingList() {
                                   <OverdueBadge dateStr={m.meeting_date} />
                                 </span>
                               </TableCell>
-                              <TableCell className="font-medium text-gray-900">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_name ?? m.country_code ?? '-'}</TableCell>
+                              <TableCell className="font-medium text-gray-900 whitespace-nowrap">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_code ?? '-'}</TableCell>
                               <TableCell>
                                 <button
                                   className="text-left text-foreground hover:text-primary"
@@ -367,9 +368,9 @@ export function MeetingList() {
                                   </button>
                                 )}
                               </TableCell>
-                              <TableCell className="text-muted-foreground text-sm">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground">{m.meeting_type ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground">{m.created_by ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-sm whitespace-nowrap">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground whitespace-pre-line">{(m.meeting_type ?? '-').replace('문제/불량 대응', '문제/불량\n대응')}</TableCell>
+                              <TableCell className="text-muted-foreground whitespace-nowrap">{m.created_by ?? '-'}</TableCell>
                               <TableCell>
                                 <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground')}>
                                   {STATUS_LABEL[m.status] ?? m.status}
@@ -442,8 +443,8 @@ export function MeetingList() {
                                   <ProximityBadge dateStr={m.meeting_date} />
                                 </span>
                               </TableCell>
-                              <TableCell className="font-medium">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_name ?? m.country_code ?? '-'}</TableCell>
+                              <TableCell className="font-medium whitespace-nowrap">{m.customer_name ?? m.customer_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-xs font-mono">{m.country_code ?? '-'}</TableCell>
                               <TableCell>
                                 <button
                                   className="text-left text-foreground hover:text-primary"
@@ -467,9 +468,9 @@ export function MeetingList() {
                                   </button>
                                 )}
                               </TableCell>
-                              <TableCell className="text-muted-foreground text-sm">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground">{m.meeting_type ?? '-'}</TableCell>
-                              <TableCell className="text-muted-foreground">{m.created_by ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground text-sm whitespace-nowrap">{m.business_type_name ?? m.business_type_code ?? '-'}</TableCell>
+                              <TableCell className="text-muted-foreground whitespace-pre-line">{(m.meeting_type ?? '-').replace('문제/불량 대응', '문제/불량\n대응')}</TableCell>
+                              <TableCell className="text-muted-foreground whitespace-nowrap">{m.created_by ?? '-'}</TableCell>
                               <TableCell>
                                 <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground')}>
                                   {STATUS_LABEL[m.status] ?? m.status}
@@ -534,22 +535,20 @@ export function MeetingList() {
                       <div
                         key={m.id}
                         className={cn(
-                          'rounded-xl bg-card border overflow-hidden',
+                          'rounded-xl bg-card border overflow-hidden cursor-pointer hover:bg-surface-container-low transition-colors',
                           hasResult
                             ? 'border-l-4 border-l-primary border-outline-variant/30'
                             : 'border-outline-variant/30',
                         )}
+                        onClick={() => { setSelected(m); setShowDetail(true); }}
                       >
                         <div className="px-5 py-4">
                           <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <button
-                                  className="text-sm font-semibold text-foreground hover:text-primary text-left"
-                                  onClick={() => { setSelected(m); setShowDetail(true); }}
-                                >
+                                <span className="text-sm font-semibold text-foreground text-left">
                                   {m.title}
-                                </button>
+                                </span>
                                 {si && (
                                   <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
                                     {si.seq}차
@@ -586,7 +585,7 @@ export function MeetingList() {
                               variant="ghost"
                               size="sm"
                               className="text-destructive hover:text-destructive shrink-0"
-                              onClick={() => handleDelete(m)}
+                              onClick={(e) => { e.stopPropagation(); handleDelete(m); }}
                             >
                               삭제
                             </Button>

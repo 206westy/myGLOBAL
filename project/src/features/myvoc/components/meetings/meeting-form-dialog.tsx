@@ -183,12 +183,12 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
         customer_code:      seed.customer_code ?? '',
         customer_line_code: seed.customer_line_code ?? '',
         title:              seed.title ?? '',
-        meeting_date:       seed.meeting_date ?? '',
+        meeting_date:       '',
         meeting_type:       seed.meeting_type ?? '',
         purpose:            '',
-        location:           '',
-        created_by:         '',
-        customer_contact:   '',
+        location:           seed.location ?? '',
+        created_by:         seed.created_by ?? '',
+        customer_contact:   seed.customer_contact ?? '',
         memo:               '',
       });
     } else {
