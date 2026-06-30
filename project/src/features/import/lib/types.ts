@@ -68,6 +68,14 @@ export interface LookupExtraction {
   extraColumns?: Record<string, string>
 }
 
+// 복합 키(code/name 없음) 조합 lookup 추출 (예: lu_voc_cascade)
+export interface CascadeExtraction {
+  table: string
+  rpcFunction: string
+  columns: Record<string, string>  // { db컬럼: CSV헤더 }
+  keyColumns: string[]             // 중복 제거용 복합 키
+}
+
 export interface TcodeConfig {
   tcode: TcodeKey
   label: string
@@ -77,6 +85,7 @@ export interface TcodeConfig {
   csvHeaderMap: Record<string, string>
   transformations: Record<string, TransformType>
   lookupExtractions: LookupExtraction[]
+  cascadeExtractions?: CascadeExtraction[]
   isUnpivot?: boolean
   unpivotConfig?: {
     fixedColumns: string[]

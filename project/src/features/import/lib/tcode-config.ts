@@ -83,6 +83,18 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
       created_on: "date",
     },
     lookupExtractions: SHARED_LOOKUPS_EQUIPMENT,
+    cascadeExtractions: [
+      {
+        table: 'lu_voc_cascade',
+        rpcFunction: 'upsert_voc_cascade_batch',
+        columns: {
+          country_code: 'Country',
+          business_type_code: 'Business Type',
+          customer_code: 'Customer',
+        },
+        keyColumns: ['country_code', 'business_type_code', 'customer_code'],
+      },
+    ],
   },
 
   ZCSR0070D_INSTALL: {
