@@ -90,6 +90,34 @@ export async function POST(request: Request) {
           }
         }
 
+        // cascade 추출: 복합 키 조합 lookup (예: lu_voc_cascade)
+        if (config.cascadeExtractions) {
+          for (const cascade of config.cascadeExtractions) {
+            const seen = new Set<string>()
+            const rows: Record<string, string>[] = []
+            for (const csvRow of csvData) {
+              const row: Record<string, string> = {}
+              let hasAll = true
+              for (const [dbCol, csvCol] of Object.entries(cascade.columns)) {
+                const val = (csvRow[csvCol] ?? "").trim()
+                if (!val) { hasAll = false; break }
+                row[dbCol] = val
+              }
+              if (!hasAll) continue
+              const key = cascade.keyColumns.map((k) => row[k]).join("|")
+              if (seen.has(key)) continue
+              seen.add(key)
+              rows.push(row)
+            }
+            if (rows.length > 0) {
+              const { error: cascadeErr } = await supabase.rpc(cascade.rpcFunction, { p_rows: rows })
+              if (cascadeErr) {
+                console.error(`Cascade ${cascade.table} error:`, cascadeErr.message)
+              }
+            }
+          }
+        }
+
         // Phase 3: Transform rows
         send({ type: "phase", phase: "importing" })
 
