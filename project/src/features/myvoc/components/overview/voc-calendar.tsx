@@ -17,21 +17,30 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isCompleted, STATUS_CLASS, CALENDAR_LEGEND, type SeriesInfo } from '../../lib/status';
 import type { VocMeeting } from '../../lib/types';
+import { useHolidayCalendar } from '../../hooks/use-holiday-calendar';
 
 interface Props {
   meetings: VocMeeting[];
   seriesMap: Map<string, SeriesInfo>;
+  current: Date;
+  onMonthChange: (date: Date) => void;
+  holidayCountry: string;
   onSelectDay: (meetings: VocMeeting[]) => void;
   onSelectMeeting: (m: VocMeeting) => void;
 }
 
-export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting }: Props) {
-  const [current, setCurrent] = useState(new Date());
+export function VocCalendar({ meetings, seriesMap, current, onMonthChange, holidayCountry, onSelectDay, onSelectMeeting }: Props) {
   const [calendarFilter, setCalendarFilter] = useState<string[]>([]);
 
   const monthStart = startOfMonth(current);
   const days       = eachDayOfInterval({ start: monthStart, end: endOfMonth(current) });
   const startPad   = getDay(monthStart);
+
+  const { data: holidayData } = useHolidayCalendar(holidayCountry, current.getFullYear());
+  const holidayMap = useMemo(
+    () => new Map((holidayData?.holidays ?? []).map((h) => [h.date, h])),
+    [holidayData],
+  );
 
   const meetingsOnDay = (d: Date) => {
     const dayStr = format(d, 'yyyy-MM-dd');
@@ -49,9 +58,9 @@ export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting 
     else if (dm.length > 1) onSelectDay(dm);
   }
 
-  const dayTextColor = (day: Date) => {
+  const dayTextColor = (day: Date, isHoliday: boolean) => {
     const dow = getDay(day);
-    if (dow === 0) return 'text-red-600';
+    if (isHoliday || dow === 0) return 'text-red-600';
     if (dow === 6) return 'text-blue-600';
     return 'text-foreground';
   };
@@ -61,7 +70,7 @@ export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting 
       {/* 헤더 */}
       <div className="mb-3 flex items-center justify-center gap-2">
         <button
-          onClick={() => setCurrent(subMonths(current, 1))}
+          onClick={() => onMonthChange(subMonths(current, 1))}
           className="flex h-7 w-7 items-center justify-center rounded-lg border border-outline-variant/30 hover:bg-surface-container-low"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -70,7 +79,7 @@ export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting 
           {format(current, 'yyyy년 M월', { locale: ko })}
         </h3>
         <button
-          onClick={() => setCurrent(addMonths(current, 1))}
+          onClick={() => onMonthChange(addMonths(current, 1))}
           className="flex h-7 w-7 items-center justify-center rounded-lg border border-outline-variant/30 hover:bg-surface-container-low"
         >
           <ChevronRight className="h-4 w-4" />
@@ -131,6 +140,7 @@ export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting 
         {days.map((day) => {
           const dm = meetingsOnDay(day);
           const today = isToday(day);
+          const holiday = holidayMap.get(format(day, 'yyyy-MM-dd'));
           return (
             <button
               key={day.toISOString()}
@@ -145,11 +155,16 @@ export function VocCalendar({ meetings, seriesMap, onSelectDay, onSelectMeeting 
               <span
                 className={cn(
                   'text-xs font-medium',
-                  today ? 'text-primary font-bold' : dayTextColor(day),
+                  today ? 'text-primary font-bold' : dayTextColor(day, !!holiday),
                 )}
               >
                 {format(day, 'd')}
               </span>
+              {holiday && (
+                <div className="truncate text-[10px] font-medium text-red-600" title={holiday.name}>
+                  {holiday.name}
+                </div>
+              )}
               <div className="mt-1 space-y-0.5">
                 {dm.slice(0, 3).map((m) => {
                   const si = seriesMap.get(m.id);
