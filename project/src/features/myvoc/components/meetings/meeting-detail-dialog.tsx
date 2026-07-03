@@ -105,7 +105,7 @@ export function MeetingDetailDialog({
 
         <div className="space-y-4">
 
-          {/* ── 미팅 결과 (결과 있을 때 상단 표시) ── */}
+          {/* ── 미팅 결과 (결과 있을 때, 즉 완료된 미팅만 상단 표시) ── */}
           {resultMeetings.length > 0 && (
             <div className="rounded-lg bg-green-50 border border-green-200/70 p-4 space-y-3">
               <p className="text-sm font-semibold text-green-800">미팅 결과</p>
@@ -133,9 +133,9 @@ export function MeetingDetailDialog({
                       </div>
                     )}
                     <dl>
-                      <Row label="결과"         value={m.result} />
-                      <Row label="Action Items" value={m.action_items} />
-                      <Row label="다음 미팅"    value={fmtDate(m.next_meeting_date)} />
+                      <Row label="미팅 목적"   value={m.purpose} />
+                      <Row label="미팅 결과"   value={m.result} />
+                      <Row label="Action Item" value={m.action_items} />
                     </dl>
                     {rAtts.length > 0 && (
                       <div className="pt-1">
@@ -158,7 +158,7 @@ export function MeetingDetailDialog({
             <Row label="미팅 종류"      value={meeting.meeting_type} />
             <Row label="담당자"         value={meeting.created_by} />
             <Row label="고객 담당자"    value={meeting.customer_contact} />
-            <Row label="목적"           value={meeting.purpose} />
+            {!hasResult && <Row label="미팅 목적" value={meeting.purpose} />}
             <Row label="메모"           value={meeting.memo} />
           </dl>
 
