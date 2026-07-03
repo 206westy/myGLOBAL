@@ -266,9 +266,19 @@ export function MeetingList() {
 
       {/* 탭 */}
       <Tabs value={tab} onValueChange={(v) => router.push(`/workspace/myvoc/meetings?tab=${v}`)}>
-        <TabsList>
-          <TabsTrigger value="upcoming">예정 ({upcoming.length})</TabsTrigger>
-          <TabsTrigger value="completed">완료 ({completed.length})</TabsTrigger>
+        <TabsList className="h-auto gap-1 rounded-full border border-outline-variant/30 bg-surface-container-low p-1">
+          <TabsTrigger
+            value="upcoming"
+            className="rounded-full px-4 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:font-semibold data-[state=inactive]:text-muted-foreground"
+          >
+            예정 ({upcoming.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="completed"
+            className="rounded-full px-4 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:font-semibold data-[state=inactive]:text-muted-foreground"
+          >
+            완료 ({completed.length})
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 

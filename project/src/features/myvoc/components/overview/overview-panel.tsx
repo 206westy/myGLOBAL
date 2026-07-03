@@ -47,15 +47,17 @@ export function OverviewPanel() {
   const [followUpSeed, setFollowUpSeed] = useState<Partial<VocMeeting> | null>(null);
   const [showFollowUp, setShowFollowUp] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
 
   const base = useMemo(() => filterMeetings(meetings, filter), [meetings, filter]);
 
-  const currentMonthKey = format(new Date(), 'yyyy-MM');
-  const currentMonthMeetings = useMemo(
-    () => base.filter((m) => m.meeting_date?.slice(0, 7) === currentMonthKey),
-    [base, currentMonthKey],
+  const calendarMonthKey = format(calendarMonth, 'yyyy-MM');
+  const calendarMonthLabel = format(calendarMonth, 'M월', { locale: ko });
+  const calendarMonthMeetings = useMemo(
+    () => base.filter((m) => m.meeting_date?.slice(0, 7) === calendarMonthKey),
+    [base, calendarMonthKey],
   );
-  const summary = useMemo(() => aggSummary(currentMonthMeetings), [currentMonthMeetings]);
+  const summary = useMemo(() => aggSummary(calendarMonthMeetings), [calendarMonthMeetings]);
 
   const seriesMap = useMemo(() => buildSeriesMap(meetings), [meetings]);
 
@@ -114,7 +116,7 @@ export function OverviewPanel() {
       <header className="flex items-center justify-between">
         <div>
           <h1 className="font-headline text-2xl font-bold text-foreground">VOC Overview</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">고객 미팅 현황 — {format(new Date(), 'yyyy년 M월', { locale: ko })}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">고객 미팅 현황 — {format(calendarMonth, 'yyyy년 M월', { locale: ko })}</p>
         </div>
         <Link
           href="/workspace/myvoc/meetings"
@@ -129,16 +131,19 @@ export function OverviewPanel() {
 
       {/* 통계 카드 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="이번 달 전체"  value={summary.total}                      />
-        <StatCard label="이번 달 예정"  value={summary.scheduled}  colorClass="text-blue-600" />
-        <StatCard label="이번 달 완료"  value={summary.completed}  colorClass="text-green-600" />
-        <StatCard label="이번 달 완료율" value={`${summary.completion_rate}%`} colorClass="text-primary" />
+        <StatCard label={`${calendarMonthLabel} 전체`}  value={summary.total}                      />
+        <StatCard label={`${calendarMonthLabel} 예정`}  value={summary.scheduled}  colorClass="text-blue-600" />
+        <StatCard label={`${calendarMonthLabel} 완료`}  value={summary.completed}  colorClass="text-green-600" />
+        <StatCard label={`${calendarMonthLabel} 완료율`} value={`${summary.completion_rate}%`} colorClass="text-primary" />
       </div>
 
       {/* 캘린더 */}
       <VocCalendar
         meetings={base}
         seriesMap={seriesMap}
+        current={calendarMonth}
+        onMonthChange={setCalendarMonth}
+        holidayCountry={countryCode ?? 'KR'}
         onSelectDay={setDayMeetings}
         onSelectMeeting={setDetailM}
       />
