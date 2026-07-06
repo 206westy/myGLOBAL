@@ -61,12 +61,24 @@ export function OverviewPanel() {
 
   const seriesMap = useMemo(() => buildSeriesMap(meetings), [meetings]);
 
+  const pendingCount = useMemo(
+    () => base.filter((m) => m.status === 'Follow-up').length,
+    [base],
+  );
+
   const upcomingRows = useMemo(() => {
     const today = format(new Date(), 'yyyy-MM-dd');
     return base
       .filter((m) => isUpcoming(m.status) && m.meeting_date.slice(0, 10) >= today)
       .sort((a, b) => a.meeting_date.localeCompare(b.meeting_date))
-      .slice(0, 10);
+      .slice(0, 10)
+      .map((m) => ({
+        ...m,
+        daysUntil: Math.round(
+          (new Date(m.meeting_date.slice(0, 10)).getTime() - new Date(today).getTime()) /
+            (1000 * 60 * 60 * 24),
+        ),
+      }));
   }, [base]);
 
   async function startFollowUp(src: VocMeeting) {
@@ -130,11 +142,12 @@ export function OverviewPanel() {
       <VocFilterBar />
 
       {/* 통계 카드 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard label={`${calendarMonthLabel} 전체`}  value={summary.total}                      />
         <StatCard label={`${calendarMonthLabel} 예정`}  value={summary.scheduled}  colorClass="text-blue-600" />
         <StatCard label={`${calendarMonthLabel} 완료`}  value={summary.completed}  colorClass="text-green-600" />
         <StatCard label={`${calendarMonthLabel} 완료율`} value={`${summary.completion_rate}%`} colorClass="text-primary" />
+        <StatCard label="미결 (후속 대응)" value={pendingCount} sub="전체 기간" />
       </div>
 
       {/* 캘린더 */}
@@ -187,7 +200,24 @@ export function OverviewPanel() {
                         onClick={() => setDetailM(m)}
                       >
                         <TableCell className="text-muted-foreground whitespace-nowrap">
-                          {m.meeting_date}
+                          <span className="inline-flex items-center gap-1.5">
+                            {m.meeting_date}
+                            {m.daysUntil === 0 && (
+                              <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-semibold">
+                                D-Day
+                              </span>
+                            )}
+                            {m.daysUntil >= 1 && m.daysUntil <= 3 && (
+                              <span className="rounded-full bg-amber-100 text-amber-700 px-1.5 py-0.5 text-xs font-semibold">
+                                D-{m.daysUntil}
+                              </span>
+                            )}
+                            {m.daysUntil >= 4 && (
+                              <span className="text-xs text-muted-foreground/70">
+                                D-{m.daysUntil}
+                              </span>
+                            )}
+                          </span>
                         </TableCell>
                         <TableCell className="font-medium">
                           {m.customer_name ?? m.customer_code ?? '-'}
