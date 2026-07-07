@@ -60,7 +60,7 @@
 | 구분 | 테이블 |
 |------|--------|
 | 시스템 | `users`(인증), `import_logs`(임포트 이력) |
-| 머티리얼라이즈드 뷰 | `mv_equipment_monthly_summary`, `mv_monthly_part_stats` (임포트 후 자동 refresh) |
+| 머티리얼라이즈드 뷰 | `mv_equipment_monthly_summary`, `mv_monthly_part_stats`, `mv_maint_rework_monthly`, `mv_maint_rework_equipment` (임포트 후 자동 refresh) |
 
 > **폐기 이력**: Strategy/CIP 인프라(테이블 15·MV `mv_cip_dashboard`·뷰 `v_action_queue*`)는 `20260522000001_drop_strategy_infra.sql` 에서 전량 drop. `sales_forecast_intl`(ZSDR0030D)은 `20260624000003` 에서 drop(미사용).
 >
@@ -499,6 +499,8 @@ erDiagram
 flowchart LR
     SO[service_orders] --> MV1[mv_monthly_part_stats]
     SO --> MV2[mv_equipment_monthly_summary]
+    SO --> MV3[mv_maint_rework_monthly]
+    SO --> MV4[mv_maint_rework_equipment]
     EQ[equipment] --> MV2
 
     MV1 --- D1["model + customer_line + part_group + month
@@ -507,9 +509,15 @@ flowchart LR
     MV2 --- D2["equip_no + month
     total_calls, rework_calls, avg_work_time
     (21,908 rows)"]
+    MV3 --- D3["ZCS1(maint)만 · month × 필터 디멘전 13
+    order/rework(1st·2nd·3rd)_cnt, work_min
+    (35,230 rows)"]
+    MV4 --- D4["ZCS1(maint)만 · equip_no × month
+    만성설비 분석용 (19,286 rows)"]
 ```
 
-- `refresh_all_materialized_views()` 가 두 MV 를 순차 refresh 하며, 모든 SAP 임포트의 마지막 단계에서 호출된다.
+- `refresh_all_materialized_views()` 가 MV 4개를 순차 refresh 하며, 모든 SAP 임포트의 마지막 단계에서 호출된다.
+- **리워크 판별 단일 정의 = `maint_is_rework(priority_code)`** (`'6'`=1st/`'7'`=2nd/`'8'`=3rd, `'5'`=Normal). `service_orders.rework` boolean 은 전 행 NULL(CSV 미제공)이라 사용 금지 — 2026-07-07 이전 MV 들이 `rework = true` 로 세어 rework_count 가 항상 0 이던 버그를 `mv_maint_rework` 마이그레이션에서 수정.
 - (구) `mv_cip_dashboard` 는 Strategy 폐기와 함께 drop 됨.
 
 ## RPC Functions
@@ -538,6 +546,12 @@ flowchart LR
 
 ### CCB 검색
 `search_ccb_by_embedding(p_query_embedding vector, ...)`, `mark_ccb_embedding_dirty(p_ccb_id)`.
+
+### Maint Quality 대시보드 (읽기 전용, EXECUTE=service_role만 — BFF 경유)
+| RPC | 용도 |
+|-----|------|
+| `get_maint_rework_agg(p_bucket, p_group_by, p_filters jsonb, p_date_from, p_date_to)` | `mv_maint_rework_monthly` 동적 집계. bucket=`month`/`total`, group_by 는 필터 디멘전 13개 화이트리스트, filters=`{"country_code":["KR"],...}`. 응답 ≤ 그룹 수(수십 행), ~5ms |
+| `get_maint_rework_equipment(p_filters, p_date_from, p_date_to, p_limit)` | 만성(반복) 리워크 설비 랭킹 (`mv_maint_rework_equipment` 재집계, rework>0, 상한 500) |
 
 ### 시스템
 `refresh_all_materialized_views()`, `update_updated_at()` (트리거),
@@ -609,6 +623,9 @@ flowchart TD
 
 ## Recent migrations
 
+- **2026-07-07** `v_branch_map` — customer_line→branch 매핑을 공용 뷰 `v_branch_map`(customer_line_code → office, distinct on 1:1)으로 승격하고 maint rework MV 2개가 이 뷰를 참조하도록 재생성(수치 동일). 이후 다른 인덱스 MV 는 `left join v_branch_map` 한 줄로 브랜치 디멘전 재사용.
+- **2026-07-07** `mv_maint_rework_branch` — MV 2개에 `branch` 디멘전 추가(브랜치 전용 lu_* 없음 → `lu_customer_lines.name = branches.customer_line_name` 조인으로 `branches.office` 비정규화, distinct on 으로 1:1 강제, maint order 98% 커버). RPC 화이트리스트에 'branch' 추가. raw 에 branch 컬럼이 없어 오더 목록(BFF listOrders)은 branch → customer_line_code 목록으로 번역 후 조회.
+- **2026-07-07** `mv_maint_rework` — Maint Quality 대시보드용 인프라. ①`maint_is_rework(text)` 리워크 판별 단일 정의(priority 6/7/8) ②`mv_maint_rework_monthly`(ZCS1 · month × 디멘전 13 · 가산 측정값) ③`mv_maint_rework_equipment`(equip_no × month) ④읽기 RPC `get_maint_rework_agg`/`get_maint_rework_equipment`(화이트리스트 동적 SQL, EXECUTE=service_role) ⑤기존 MV 2개의 `rework = true` 버그(전 행 NULL → count 항상 0)를 priority 기반으로 수정 ⑥`refresh_all_materialized_views()` 4-MV 재정의.
 - **2026-06-29** `rename_rision_to_region` — `lu_rision`(임포트 파생 아님·관리자 수기 관리) 를 `lookup` 에서 빼 `public.region` 으로 이동·개명(컬럼 `rision`→`region` 등). `branches.rision`→`branches.region`. region 은 D2 public 쓰기가능(service_role). 앱 branch 기능 코드 전부 `rision`→`region`. (lu_rision 은 정의 마이그레이션 없이 Studio 생성 → DO 블록으로 존재 시 이동·없으면 생성.)
 - **2026-06-29** `restrict_write_rpc_execute` — 쓰기/변경 RPC(`upsert_*_batch`·`reset_import_data`·`refresh_all_materialized_views`·`mark_ccb_embedding_dirty` 18개) EXECUTE 를 anon·authenticated 에서 회수, service_role 만 부여. 이유: SECURITY DEFINER RPC 가 클라이언트 read-only 불변식을 REST 로 우회하는 구멍 차단. 앱 임포트/초기화는 BFF(service_role)라 그대로 동작.
 - **2026-06-29** `postgrest_expose_raw_lookup` — `alter role authenticator set pgrst.db_schemas='public, graphql_public, raw, lookup'` + `notify pgrst,'reload config'`·`'reload schema'`. supabase-js `.schema('raw'|'lookup')` 가 REST 로 동작하게. (없으면 PGRST106/205.)

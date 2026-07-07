@@ -7,7 +7,7 @@ export type SubTab = 'overview' | 'live' | 'forecast';
 export type SidebarItem =
   | 'overview'
   | 'creation-approval'
-  | 'maint-rework'
+  | 'maint-quality'
   | 'setup-rework'
   | 'setup-lead-time'
   | 'gcb-openings'
