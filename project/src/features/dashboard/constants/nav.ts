@@ -42,7 +42,7 @@ export const MAIN_TABS: MainTabDef[] = [
 export const SIDEBAR_ITEMS: SidebarItemDef[] = [
   { id: 'overview',           label: 'Overview',          icon: LayoutDashboard, group: 'kpi-index' },
   { id: 'creation-approval',  label: 'Creation / Approval', icon: FilePlus2,      group: 'kpi-index' },
-  { id: 'maint-rework',       label: 'Maint Rework',      icon: Wrench,          group: 'kpi-index' },
+  { id: 'maint-quality',      label: 'Maint Quality',     icon: Wrench,          group: 'kpi-index' },
   { id: 'setup-rework',       label: 'Setup Rework',      icon: Settings2,       group: 'kpi-index' },
   { id: 'setup-lead-time',    label: 'Setup Lead Time',   icon: Clock,           group: 'kpi-index' },
   { id: 'gcb-openings',       label: 'GCB Openings',      icon: Package,         group: 'kpi-index' },
@@ -68,7 +68,7 @@ export const MAIN_TAB_LABELS: Record<MainTab, string> = {
 export const SIDEBAR_LABELS: Record<SidebarItem, string> = {
   'overview':          'Overview',
   'creation-approval': 'Creation / Approval',
-  'maint-rework':      'Maint Rework',
+  'maint-quality':     'Maint Quality',
   'setup-rework':      'Setup Rework',
   'setup-lead-time':   'Setup Lead Time',
   'gcb-openings':      'GCB Openings',

@@ -19,6 +19,7 @@ import { useDashboardStore } from '../../hooks/use-dashboard-store';
 import { MAIN_TABS, MAIN_TAB_LABELS, SIDEBAR_LABELS } from '../../constants/nav';
 import { type MainTab, type DetailTab } from '../../hooks/use-dashboard-store';
 import { WorkspaceNavPopover } from '@/features/workspace/components/workspace-nav-popover';
+import { MaintQualityDetailTabs } from '@/features/maint-quality/components/maint-quality-tab-pills';
 
 const TAB_ROUTES: Record<MainTab, string> = {
   dashboard:  '/dashboard',
@@ -51,6 +52,9 @@ function DashboardHeaderBar() {
           {kpiLabel}
         </span>
         <div className="h-4 w-px bg-outline-variant/40" />
+        {activeSidebarItem === 'maint-quality' ? (
+          <MaintQualityDetailTabs />
+        ) : (
         <div className="flex items-center gap-0.5">
           {DETAIL_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -72,6 +76,7 @@ function DashboardHeaderBar() {
             );
           })}
         </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
