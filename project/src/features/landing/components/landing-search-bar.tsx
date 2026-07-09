@@ -120,7 +120,7 @@ export function LandingSearchBar() {
             aria-label={listening ? '음성 입력 중지' : '음성으로 검색'}
             title={listening ? '음성 입력 중지' : '음성으로 검색'}
             className={cn(
-              'mr-1 flex h-9 w-9 items-center justify-center rounded-full transition-colors',
+              'mr-1.5 flex h-9 w-9 items-center justify-center rounded-full transition-colors',
               listening
                 ? 'bg-destructive/10 text-destructive'
                 : 'text-muted-foreground hover:bg-surface-container-low hover:text-primary',
@@ -136,7 +136,7 @@ export function LandingSearchBar() {
 
         <button
           type="submit"
-          className="mr-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="mr-2 inline-flex h-9 items-center justify-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           myBOT
         </button>
