@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack -p 3000",
+    "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -62,8 +62,10 @@
     "react-dom": "^19.0.0",
     "react-grid-layout": "^1.5.3",
     "react-hook-form": "^7",
+    "react-markdown": "^10.1.0",
     "react-use": "^17",
     "recharts": "^2.15.4",
+    "remark-gfm": "^4.0.1",
     "server-only": "0.0.1",
     "simple-statistics": "^7.8.9",
     "ts-pattern": "^5",
