@@ -552,6 +552,7 @@ flowchart LR
 |-----|------|
 | `get_maint_rework_agg(p_bucket, p_group_by, p_filters jsonb, p_date_from, p_date_to)` | `mv_maint_rework_monthly` 동적 집계. bucket=`month`/`total`, group_by 는 필터 디멘전 13개 화이트리스트, filters=`{"country_code":["KR"],...}`. 응답 ≤ 그룹 수(수십 행), ~5ms |
 | `get_maint_rework_equipment(p_filters, p_date_from, p_date_to, p_limit)` | 만성(반복) 리워크 설비 랭킹 (`mv_maint_rework_equipment` 재집계, rework>0, 상한 500) |
+| `get_maint_rework_contribution(p_path text[], p_filters jsonb, p_p0_from, p_p0_to, p_p1_from, p_p1_to)` | **Detail 탭 기여도 분해**(PRD `doc/prd-maintq.md`). 두 기간 Δ%p 를 `country_code→branch→model_code→defect_code` 4계층 가법 분해, 요청 path 의 직계 자식만 반환(lazy). 분모=order 수(rate=rework_cnt/order_cnt, 기존 rework_rate 와 동일). weight=전역 order 비중 → 자식 기여 합=부모 기여, 최상위 Σ=Δ_total(불변식). `mv_maint_rework_monthly` |
 
 ### 시스템
 `refresh_all_materialized_views()`, `update_updated_at()` (트리거),

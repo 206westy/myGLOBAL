@@ -118,3 +118,42 @@ export interface OrdersResponse {
   rows: OrderRow[];
   total: number;
 }
+
+// ---------- 기여도 분해 (Detail 탭) ----------
+
+// 계층: L1 country → L2 branch → L3 model → L4 defect(리프).
+// path 길이 = 현재 드릴 깊이 → 다음 인덱스 디멘전이 자식 레벨이 된다.
+export const CONTRIBUTION_LEVELS: {
+  dim: DimensionKey;
+  label: string;
+}[] = [
+  { dim: 'country_code', label: 'Country' },
+  { dim: 'branch',       label: 'Branch'  },
+  { dim: 'model_code',   label: 'Model'   },
+  { dim: 'defect_code',  label: 'Defect'  },
+];
+
+// get_maint_rework_contribution 1행 — 요청 path 의 직계 자식 기여.
+export interface ContributionNode {
+  groupKey: string;         // 자식 코드
+  level: number;            // 1(country) ~ 4(defect)
+  delta: number;            // 기여도 %p (전역 Δ 기준)
+  rateP0: number;           // 노드 리워크율 % (P0)
+  rateP1: number;
+  weightP0: number;         // 전역 order 비중 (P0)
+  weightP1: number;
+  hasChildren: boolean;     // 리프(defect)면 false
+  orderCntP0: number;
+  orderCntP1: number;
+  reworkCntP0: number;
+  reworkCntP1: number;
+}
+
+export interface ContributionRequest {
+  path?: string[];                                  // 드릴 경로 코드
+  filters?: Partial<Record<DimensionKey, string[]>>;
+  p0From?: string | null;                           // 'YYYY-MM' (P0 시작월)
+  p0To?: string | null;
+  p1From?: string | null;
+  p1To?: string | null;
+}

@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  GitBranchPlus,
   SlidersHorizontal,
   TrendingUp,
   Wrench,
@@ -16,6 +17,7 @@ import { MQ_TABS, useMaintQualityTab, type MaintQualityTab } from '../hooks/use-
 
 const TAB_ICONS: Record<MaintQualityTab, React.ComponentType<{ className?: string }>> = {
   overview: BarChart3,
+  detail:   GitBranchPlus,
   explorer: SlidersHorizontal,
   drivers:  TrendingUp,
   chronic:  Wrench,
