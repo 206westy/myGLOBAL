@@ -5,6 +5,8 @@ import type {
   AggPoint,
   AggRequest,
   ChronicEquip,
+  ContributionNode,
+  ContributionRequest,
   DimensionKey,
   FilterOption,
   FilterOptions,
@@ -12,6 +14,7 @@ import type {
   OrdersRequest,
   OrdersResponse,
 } from '../lib/types';
+import { monthToDateFrom, monthToDateTo } from '../lib/date';
 
 // BE 계층: maint rework MV/RPC 접근을 여기서만 소유한다. (route handler 만 호출)
 // 집계는 전부 DB RPC(get_maint_rework_agg / get_maint_rework_equipment)가 수행 —
@@ -267,4 +270,33 @@ export async function listOrders(req: OrdersRequest): Promise<OrdersResponse> {
   }));
 
   return { rows, total: count ?? 0 };
+}
+
+// 기여도 분해 (Detail 탭) — 두 기간 Δ%p 를 계층 분해. RPC 가 가법 분해를 수행하며
+// (분모=전역 order 수) 요청 path 의 직계 자식만 반환한다. 응답은 자식 수만큼(수십 행).
+export async function getReworkContribution(req: ContributionRequest): Promise<ContributionNode[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase.rpc('get_maint_rework_contribution', {
+    p_path: (req.path ?? []).filter((c) => c != null),
+    p_filters: sanitizeFilters(req.filters),
+    p_p0_from: monthToDateFrom(req.p0From ?? null),
+    p_p0_to: monthToDateTo(req.p0To ?? null),
+    p_p1_from: monthToDateFrom(req.p1From ?? null),
+    p_p1_to: monthToDateTo(req.p1To ?? null),
+  });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    groupKey: String(r.group_key),
+    level: Number(r.level),
+    delta: Number(r.delta),
+    rateP0: Number(r.rate_p0),
+    rateP1: Number(r.rate_p1),
+    weightP0: Number(r.weight_p0),
+    weightP1: Number(r.weight_p1),
+    hasChildren: Boolean(r.has_children),
+    orderCntP0: Number(r.order_cnt_p0),
+    orderCntP1: Number(r.order_cnt_p1),
+    reworkCntP0: Number(r.rework_cnt_p0),
+    reworkCntP1: Number(r.rework_cnt_p1),
+  }));
 }

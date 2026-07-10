@@ -5,6 +5,8 @@ import type {
   AggPoint,
   AggRequest,
   ChronicEquip,
+  ContributionNode,
+  ContributionRequest,
   FilterOptions,
   OrdersRequest,
   OrdersResponse,
@@ -56,5 +58,15 @@ export function useOrders(req: OrdersRequest) {
   return useQuery({
     queryKey: ['maint-quality', 'orders', req],
     queryFn: () => postJson<OrdersResponse>('/orders', req),
+  });
+}
+
+// 기여도 분해 — 드릴 레벨(path)마다 lazy 조회. 동일 (path, 기간, 필터) 조합은 캐시 재사용.
+export function useReworkContribution(req: ContributionRequest, enabled = true) {
+  return useQuery({
+    queryKey: ['maint-quality', 'contribution', req],
+    queryFn: () => postJson<ContributionNode[]>('/contribution', req),
+    enabled,
+    placeholderData: (prev) => prev, // 드릴다운 시 이전 레벨 잔상 유지(깜빡임 방지)
   });
 }

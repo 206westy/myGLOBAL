@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useMaintQualityTab } from '../hooks/use-maint-quality-tab';
 import { GlobalFilterBar } from './global-filter-bar';
 import { OverviewTab } from './overview-tab';
+import { DetailTab } from './detail-tab';
 import { ExplorerTab } from './explorer-tab';
 import { DriversTab } from './drivers-tab';
 import { ChronicTab } from './chronic-tab';
@@ -35,6 +36,7 @@ export function MaintQualityPage() {
           transition={{ duration: 0.2, ease: 'easeOut' }}
         >
           {activeTab === 'overview' && <OverviewTab />}
+          {activeTab === 'detail' && <DetailTab />}
           {activeTab === 'drivers' && <DriversTab />}
           {activeTab === 'chronic' && <ChronicTab />}
           {activeTab === 'heatmap' && <HeatmapTab />}
