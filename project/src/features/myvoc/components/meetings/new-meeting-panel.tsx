@@ -425,33 +425,33 @@ export function NewMeetingPanel() {
               </Field>
             </div>
 
-            {/* 장소 / 담당자 */}
-            <Field label="장소">
-              <Input
-                value={form.location ?? ''}
-                onChange={(e) => set('location', e.target.value)}
-                placeholder="PSK 동탄"
-              />
-            </Field>
+            {/* 장소 */}
+            <div className="col-span-2">
+              <Field label="장소">
+                <Input
+                  value={form.location ?? ''}
+                  onChange={(e) => set('location', e.target.value)}
+                  placeholder="PSK 동탄"
+                />
+              </Field>
+            </div>
 
+            {/* 담당자 / 고객 담당자 */}
             <Field label="담당자">
               <Input
                 value={form.created_by ?? ''}
                 onChange={(e) => set('created_by', e.target.value)}
-                placeholder="Kim"
+                placeholder="PSK 담당자명"
               />
             </Field>
 
-            {/* 고객 담당자 */}
-            <div className="col-span-2">
-              <Field label="고객 담당자">
-                <Input
-                  value={form.customer_contact ?? ''}
-                  onChange={(e) => set('customer_contact', e.target.value)}
-                  placeholder="고객사 담당자명"
-                />
-              </Field>
-            </div>
+            <Field label="고객 담당자">
+              <Input
+                value={form.customer_contact ?? ''}
+                onChange={(e) => set('customer_contact', e.target.value)}
+                placeholder="고객사 담당자명"
+              />
+            </Field>
 
             {/* 메모 */}
             <div className="col-span-2">
