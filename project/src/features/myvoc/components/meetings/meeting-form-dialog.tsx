@@ -465,20 +465,22 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                 )}
               />
 
-              {/* 장소 / 담당자 */}
+              {/* 장소 */}
+              <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>장소</FormLabel>
+                    <FormControl>
+                      <KoreanInput placeholder="PSK 동탄" {...field} value={field.value ?? ''} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {/* 담당자 / 고객 담당자 */}
               <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="location"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>장소</FormLabel>
-                      <FormControl>
-                        <KoreanInput placeholder="PSK 동탄" {...field} value={field.value ?? ''} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
                 <FormField
                   control={form.control}
                   name="created_by"
@@ -486,30 +488,28 @@ export function MeetingFormDialog({ open, onClose, meeting, seed }: Props) {
                     <FormItem>
                       <FormLabel>담당자</FormLabel>
                       <FormControl>
-                        <KoreanInput placeholder="Kim" {...field} value={field.value ?? ''} />
+                        <KoreanInput placeholder="PSK 담당자명" {...field} value={field.value ?? ''} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="customer_contact"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>고객 담당자</FormLabel>
+                      <FormControl>
+                        <KoreanInput
+                          placeholder="고객사 담당자명"
+                          {...field}
+                          value={field.value ?? ''}
+                        />
                       </FormControl>
                     </FormItem>
                   )}
                 />
               </div>
-
-              {/* 고객 담당자 */}
-              <FormField
-                control={form.control}
-                name="customer_contact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>고객 담당자</FormLabel>
-                    <FormControl>
-                      <KoreanInput
-                        placeholder="고객사 담당자명"
-                        {...field}
-                        value={field.value ?? ''}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
 
               {/* 메모 */}
               <FormField
