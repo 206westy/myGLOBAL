@@ -37,6 +37,7 @@ export const VOC_NAV_ITEMS: VocNavItem[] = [
     children: [
       { href: '/workspace/myvoc/meetings?tab=upcoming',  label: '예정' },
       { href: '/workspace/myvoc/meetings?tab=completed', label: '완료' },
+      { href: '/workspace/myvoc/meetings?tab=all',       label: '전체' },
     ],
   },
   { kind: 'link', href: '/workspace/myvoc/analytics', label: '분석', icon: BarChart2, exact: true },

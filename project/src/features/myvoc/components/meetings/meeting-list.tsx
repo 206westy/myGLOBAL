@@ -25,6 +25,7 @@ import {
   buildSeriesMap,
   STATUS_CLASS,
   STATUS_LABEL,
+  type SeriesInfo,
 } from '../../lib/status';
 import { MeetingFormDialog } from './meeting-form-dialog';
 import { MeetingResultDialog } from './meeting-result-dialog';
@@ -121,6 +122,101 @@ async function exportExcel(meetings: VocMeeting[]) {
   XLSX.writeFile(wb, `미팅_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
+interface MeetingCardListProps {
+  meetings: VocMeeting[];
+  seriesMap: Map<string, SeriesInfo>;
+  emptyMessage: string;
+  onSelect: (m: VocMeeting) => void;
+  onDelete: (m: VocMeeting) => void;
+}
+
+// 월별 그룹 카드 목록 — 완료·전체 탭 공용
+function MeetingCardList({ meetings, seriesMap, emptyMessage, onSelect, onDelete }: MeetingCardListProps) {
+  if (meetings.length === 0) {
+    return <div className="py-16 text-center text-sm text-muted-foreground">{emptyMessage}</div>;
+  }
+  return (
+    <div className="space-y-6">
+      {groupByMonth(meetings).map(({ month, items }) => (
+        <div key={month}>
+          <div className="rounded-lg bg-muted/60 px-4 py-2.5 mb-3 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-foreground whitespace-nowrap">{formatMonth(month)}</h3>
+            <span className="text-xs text-muted-foreground">{items.length}건</span>
+          </div>
+          <div className="space-y-2">
+            {items.map((m) => {
+              const si = seriesMap.get(m.id);
+              const hasResult = !!(m.result || m.action_items);
+              return (
+                <div
+                  key={m.id}
+                  className={cn(
+                    'rounded-xl bg-card border overflow-hidden cursor-pointer hover:bg-surface-container-low transition-colors',
+                    hasResult
+                      ? 'border-l-4 border-l-primary border-outline-variant/30'
+                      : 'border-outline-variant/30',
+                  )}
+                  onClick={() => onSelect(m)}
+                >
+                  <div className="px-5 py-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-foreground text-left">
+                            {m.title}
+                          </span>
+                          {si && (
+                            <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
+                              {si.seq}차
+                            </span>
+                          )}
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-xs font-medium',
+                              STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {STATUS_LABEL[m.status] ?? m.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {fmtDate(m.meeting_date)}
+                          {(m.customer_name ?? m.customer_code) && ` · ${m.customer_name ?? m.customer_code}`}
+                          {(m.country_name ?? m.country_code) && ` · ${m.country_name ?? m.country_code}`}
+                          {(m.business_type_name ?? m.business_type_code) && ` · ${m.business_type_name ?? m.business_type_code}`}
+                          {m.meeting_type && ` · ${m.meeting_type}`}
+                          {m.created_by && ` · ${m.created_by}`}
+                          {!!m.attachments?.length && ` · 📎${m.attachments.length}`}
+                        </p>
+                        {m.result && (
+                          <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{m.result}</p>
+                        )}
+                        {m.next_meeting_date && (
+                          <p className="text-xs text-primary mt-1 font-medium">
+                            다음 미팅: {fmtDate(m.next_meeting_date)}
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive shrink-0"
+                        onClick={(e) => { e.stopPropagation(); onDelete(m); }}
+                      >
+                        삭제
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function MeetingList() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -129,7 +225,8 @@ export function MeetingList() {
   const del = useDeleteMeeting();
   const upd = useUpdateMeeting();
 
-  const tab = searchParams.get('tab') === 'completed' ? 'completed' : 'upcoming';
+  const tabParam = searchParams.get('tab');
+  const tab = tabParam === 'completed' || tabParam === 'all' ? tabParam : 'upcoming';
   const { countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes } = useVocFilterStore();
   const filter = useMemo(
     () => ({ ...DEFAULT_FILTER, countryCode, businessTypeCode, customerCode, customerLineCode, meetingTypes }),
@@ -204,6 +301,11 @@ export function MeetingList() {
     [base],
   );
 
+  const allSorted = useMemo(
+    () => [...base].sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)),
+    [base],
+  );
+
   async function handleDelete(m: VocMeeting) {
     if (!confirm(`"${m.title}" 미팅을 삭제할까요?`)) return;
     del.mutate(m.id);
@@ -249,7 +351,8 @@ export function MeetingList() {
     return <div className="flex items-center justify-center h-64 text-sm text-muted-foreground">로딩 중...</div>;
   }
 
-  const currentList = tab === 'upcoming' ? upcoming : completed;
+  const currentList =
+    tab === 'upcoming' ? upcoming : tab === 'completed' ? completed : allSorted;
 
   return (
     <div className="space-y-6 p-6">
@@ -278,6 +381,12 @@ export function MeetingList() {
             className="rounded-full px-4 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:font-semibold data-[state=inactive]:text-muted-foreground"
           >
             완료 ({completed.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="all"
+            className="rounded-full px-4 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:font-semibold data-[state=inactive]:text-muted-foreground"
+          >
+            전체 ({allSorted.length})
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -527,88 +636,24 @@ export function MeetingList() {
 
       {/* 완료 탭 — 카드 */}
       {tab === 'completed' && (
-        completed.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">완료된 미팅이 없습니다.</div>
-        ) : (
-          <div className="space-y-6">
-            {groupByMonth(completed).map(({ month, items }) => (
-              <div key={month}>
-                <div className="rounded-lg bg-muted/60 px-4 py-2.5 mb-3 flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-foreground whitespace-nowrap">{formatMonth(month)}</h3>
-                  <span className="text-xs text-muted-foreground">{items.length}건</span>
-                </div>
-                <div className="space-y-2">
-                  {items.map((m) => {
-                    const si = seriesMap.get(m.id);
-                    const hasResult = !!(m.result || m.action_items);
-                    return (
-                      <div
-                        key={m.id}
-                        className={cn(
-                          'rounded-xl bg-card border overflow-hidden cursor-pointer hover:bg-surface-container-low transition-colors',
-                          hasResult
-                            ? 'border-l-4 border-l-primary border-outline-variant/30'
-                            : 'border-outline-variant/30',
-                        )}
-                        onClick={() => { setSelected(m); setShowDetail(true); }}
-                      >
-                        <div className="px-5 py-4">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-semibold text-foreground text-left">
-                                  {m.title}
-                                </span>
-                                {si && (
-                                  <span className="rounded-full bg-primary/10 text-primary px-1.5 py-0.5 text-xs font-medium">
-                                    {si.seq}차
-                                  </span>
-                                )}
-                                <span
-                                  className={cn(
-                                    'rounded-full px-2 py-0.5 text-xs font-medium',
-                                    STATUS_CLASS[m.status] ?? 'bg-muted text-muted-foreground',
-                                  )}
-                                >
-                                  {STATUS_LABEL[m.status] ?? m.status}
-                                </span>
-                              </div>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {fmtDate(m.meeting_date)}
-                                {(m.customer_name ?? m.customer_code) && ` · ${m.customer_name ?? m.customer_code}`}
-                                {(m.country_name ?? m.country_code) && ` · ${m.country_name ?? m.country_code}`}
-                                {(m.business_type_name ?? m.business_type_code) && ` · ${m.business_type_name ?? m.business_type_code}`}
-                                {m.meeting_type && ` · ${m.meeting_type}`}
-                                {m.created_by && ` · ${m.created_by}`}
-                                {!!m.attachments?.length && ` · 📎${m.attachments.length}`}
-                              </p>
-                              {m.result && (
-                                <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{m.result}</p>
-                              )}
-                              {m.next_meeting_date && (
-                                <p className="text-xs text-primary mt-1 font-medium">
-                                  다음 미팅: {fmtDate(m.next_meeting_date)}
-                                </p>
-                              )}
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:text-destructive shrink-0"
-                              onClick={(e) => { e.stopPropagation(); handleDelete(m); }}
-                            >
-                              삭제
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )
+        <MeetingCardList
+          meetings={completed}
+          seriesMap={seriesMap}
+          emptyMessage="완료된 미팅이 없습니다."
+          onSelect={(m) => { setSelected(m); setShowDetail(true); }}
+          onDelete={handleDelete}
+        />
+      )}
+
+      {/* 전체 탭 — 예정·완료 통합 타임라인 (최신순) */}
+      {tab === 'all' && (
+        <MeetingCardList
+          meetings={allSorted}
+          seriesMap={seriesMap}
+          emptyMessage="미팅이 없습니다."
+          onSelect={(m) => { setSelected(m); setShowDetail(true); }}
+          onDelete={handleDelete}
+        />
       )}
 
       {/* 다이얼로그들 */}

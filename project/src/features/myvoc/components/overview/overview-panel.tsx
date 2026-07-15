@@ -143,10 +143,10 @@ export function OverviewPanel() {
 
       {/* 통계 카드 */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard label={`${calendarMonthLabel} 전체`}  value={summary.total}                      />
-        <StatCard label={`${calendarMonthLabel} 예정`}  value={summary.scheduled}  colorClass="text-blue-600" />
-        <StatCard label={`${calendarMonthLabel} 완료`}  value={summary.completed}  colorClass="text-green-600" />
-        <StatCard label={`${calendarMonthLabel} 완료율`} value={`${summary.completion_rate}%`} colorClass="text-primary" />
+        <StatCard label={`${calendarMonthLabel} 전체`} value={summary.total} />
+        <StatCard label="예정"   value={summary.scheduled}  colorClass="text-blue-600" />
+        <StatCard label="완료"   value={summary.completed}  colorClass="text-green-600" />
+        <StatCard label="완료율" value={`${summary.completion_rate}%`} colorClass="text-primary" />
         <StatCard label="미결 (후속 대응)" value={pendingCount} sub="전체 기간" />
       </div>
 
