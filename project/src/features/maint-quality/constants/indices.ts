@@ -20,9 +20,6 @@ export const DIMENSION_INDICES: IndexDef[] = [
   { key: 'cost_type_code',     kind: 'dimension', label: 'Cost Type'     },
   { key: 'defect_code',        kind: 'dimension', label: 'Defect'        },
   { key: 'cause_code',         kind: 'dimension', label: 'Cause'         },
-  { key: 'module',             kind: 'dimension', label: 'Module'        },
-  { key: 'chamber',            kind: 'dimension', label: 'Chamber'       },
-  { key: 'part_group_code',    kind: 'dimension', label: 'Part Group'    },
 ];
 
 // primary(보라) = 핵심 지표 rework_rate. spot color 는 데이터 의미가 있을 때만

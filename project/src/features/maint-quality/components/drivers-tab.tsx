@@ -12,14 +12,12 @@ import { METRIC_COLORS } from '../constants/indices';
 import { type DimensionKey } from '../lib/types';
 import { EChart, AXIS_LABEL, SPLIT_LINE, TOOLTIP_STYLE } from '@/components/chart-kit/echart';
 
-// Drivers: 파레토(80/20) — 리워크가 어떤 결함/원인/파트군/모델에 집중되는지.
+// Drivers: 파레토(80/20) — 리워크가 어떤 결함/원인/모델/브랜치에 집중되는지.
 
 const DRIVER_DIMS: { key: DimensionKey; label: string }[] = [
   { key: 'defect_code',     label: 'Defect'     },
   { key: 'cause_code',      label: 'Cause'      },
-  { key: 'part_group_code', label: 'Part Group' },
   { key: 'model_code',      label: 'Model'      },
-  { key: 'module',          label: 'Module'     },
   { key: 'branch',          label: 'Branch'     },
 ];
 

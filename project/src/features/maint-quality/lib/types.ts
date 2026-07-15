@@ -19,10 +19,7 @@ export type DimensionKey =
   | 'warranty_code'
   | 'cost_type_code'
   | 'defect_code'
-  | 'cause_code'
-  | 'module'
-  | 'chamber'
-  | 'part_group_code';
+  | 'cause_code';
 
 // 공용 chart-kit 제네릭을 이 feature 의 메트릭/디멘전 키로 좁혀서 재수출한다.
 import type {
@@ -99,9 +96,6 @@ export interface OrderRow {
   defectText: string | null;
   causeCode: string | null;
   causeText: string | null;
-  module: string | null;
-  chamber: string | null;
-  partGroupCode: string | null;
   totalWorkingTimeMin: number | null;
 }
 
