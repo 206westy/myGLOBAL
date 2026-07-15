@@ -9,6 +9,27 @@ import { resolve } from "path"
 
 const CHUNK_SIZE = 2000
 
+// Supabase 의 PostgrestError 는 Error 인스턴스가 아닌 평범한 객체다.
+// String(err) 하면 "[object Object]" 가 되어 진짜 원인이 통째로 사라지므로
+// code/details/hint 까지 살려서 문자열로 만든다.
+function toErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (typeof err === "string") return err
+  if (err && typeof err === "object") {
+    const e = err as { message?: string; code?: string; details?: string; hint?: string }
+    if (e.message) {
+      const extra = [e.code && `code=${e.code}`, e.details, e.hint].filter(Boolean).join(" | ")
+      return extra ? `${e.message} (${extra})` : e.message
+    }
+    try {
+      return JSON.stringify(err)
+    } catch {
+      return String(err)
+    }
+  }
+  return String(err)
+}
+
 // 프로젝트 루트에서 상대 경로로 파일을 찾기 위한 베이스
 const PROJECT_ROOT = resolve(process.cwd(), "..")
 
@@ -165,6 +186,10 @@ export async function POST(request: Request) {
         let successCount = 0
         let errorCount = 0
         const allErrors: ImportError[] = []
+        // RPC 가 돌려주면 누적. 하나도 안 돌려주면 null 로 남겨 UI 가 표시를 생략한다.
+        let insertedCount: number | null = null
+        let updatedCount = 0
+        let skippedCount = 0
 
         for (let i = 0; i < totalChunks; i++) {
           const chunk = transformedRows.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
@@ -175,11 +200,24 @@ export async function POST(request: Request) {
               p_rows: chunk,
             })
 
-            if (error) throw new Error(error.message ?? JSON.stringify(error))
+            if (error) throw new Error(toErrorMessage(error))
 
-            const result = data as { success_count: number; error_count: number; errors: Array<{ row?: number; error: string }> }
+            const result = data as {
+              success_count: number
+              error_count: number
+              errors: Array<{ row?: number; error: string }>
+              inserted_count?: number
+              updated_count?: number
+              skipped_count?: number
+            }
             successCount += result.success_count
             errorCount += result.error_count
+
+            if (typeof result.inserted_count === "number") {
+              insertedCount = (insertedCount ?? 0) + result.inserted_count
+              updatedCount += result.updated_count ?? 0
+              skippedCount += result.skipped_count ?? 0
+            }
 
             for (const e of result.errors ?? []) {
               const importError: ImportError = {
@@ -197,7 +235,7 @@ export async function POST(request: Request) {
                   p_rows: [chunk[j]],
                 })
 
-                if (error) throw error
+                if (error) throw new Error(toErrorMessage(error))
 
                 const result = data as { success_count: number; error_count: number; errors: Array<{ error: string }> }
                 if (result.error_count > 0) {
@@ -214,7 +252,7 @@ export async function POST(request: Request) {
               } catch (rowErr) {
                 const importError: ImportError = {
                   row: i * CHUNK_SIZE + j + 1,
-                  message: rowErr instanceof Error ? rowErr.message : String(rowErr),
+                  message: toErrorMessage(rowErr),
                 }
                 chunkErrors.push(importError)
                 allErrors.push(importError)
@@ -244,7 +282,14 @@ export async function POST(request: Request) {
         send({ type: "phase", phase: "refreshing_views" })
         const { error: refreshError } = await supabase.rpc("refresh_all_materialized_views")
         if (refreshError) {
-          console.error("[import] refresh_all_materialized_views failed:", refreshError)
+          // 적재는 이미 끝났으므로 임포트를 실패로 만들지는 않는다. 다만 조용히
+          // 넘기면 대시보드가 옛 수치를 보여주므로 화면에도 알린다.
+          const msg = toErrorMessage(refreshError)
+          console.error("[import] refresh_all_materialized_views failed:", msg)
+          allErrors.push({
+            row: 0,
+            message: `적재는 완료됐으나 MV refresh 실패 — 대시보드 수치가 갱신되지 않았습니다: ${msg}`,
+          })
         }
 
         // Phase 6: Log import
@@ -269,13 +314,17 @@ export async function POST(request: Request) {
             successCount,
             errorCount,
             durationMs,
+            breakdown:
+              insertedCount === null
+                ? undefined
+                : { inserted: insertedCount, updated: updatedCount, skipped: skippedCount },
             errors: allErrors.slice(0, 100),
           },
         })
       } catch (err) {
         send({
           type: "error",
-          message: err instanceof Error ? err.message : String(err),
+          message: toErrorMessage(err),
         })
       } finally {
         controller.close()

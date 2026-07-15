@@ -29,6 +29,7 @@ export function ImportPage() {
   const selectedTcode = useImportStore((s) => s.selectedTcode)
   const phase = useImportStore((s) => s.phase)
   const progress = useImportStore((s) => s.progress)
+  const breakdown = useImportStore((s) => s.breakdown)
   const errors = useImportStore((s) => s.errors)
   const isImporting = useImportStore((s) => s.isImporting)
 
@@ -99,6 +100,7 @@ export function ImportPage() {
             successCount: event.summary.successCount,
             errorCount: event.summary.errorCount,
           })
+          st.setBreakdown(event.summary.breakdown ?? null)
           break
       }
     })
@@ -184,7 +186,9 @@ export function ImportPage() {
                 )}
                 {isDone && (
                   <div className="mt-1 text-xs font-medium text-green-600">
-                    {progress.successCount.toLocaleString()} rows OK
+                    {breakdown
+                      ? `신규 ${breakdown.inserted.toLocaleString()} · 변경 ${breakdown.updated.toLocaleString()} · 동일 ${breakdown.skipped.toLocaleString()}`
+                      : `${progress.successCount.toLocaleString()} rows OK`}
                     {progress.errorCount > 0 && `, ${progress.errorCount} errors`}
                   </div>
                 )}
@@ -197,6 +201,7 @@ export function ImportPage() {
       <ImportProgressPanel
         phase={phase}
         progress={progress}
+        breakdown={breakdown}
         startTime={startTimeRef.current}
       />
 

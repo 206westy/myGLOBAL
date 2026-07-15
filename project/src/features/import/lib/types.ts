@@ -45,10 +45,23 @@ export interface ImportSummary {
   tcode: TcodeKey
   fileName: string
   totalRows: number
+  /** RPC 가 처리한 행 수(= inserted + updated + skipped). "실제 반영"이 아니다. */
   successCount: number
   errorCount: number
   durationMs: number
   errors: ImportError[]
+  /**
+   * DB 실제 반영 내역. upsert RPC 가 inserted/updated/skipped 를 돌려주는
+   * T-code 에서만 채워진다(미지원 RPC 는 undefined → UI 는 successCount 만 표시).
+   * skipped = no-op guard 가 "값이 이미 같다"고 판단해 UPDATE 를 건너뛴 행.
+   */
+  breakdown?: ImportBreakdown
+}
+
+export interface ImportBreakdown {
+  inserted: number
+  updated: number
+  skipped: number
 }
 
 export type TransformType =
