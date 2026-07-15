@@ -3,7 +3,7 @@
 import {
   Percent, Repeat2, Hash, Timer, TrendingUp,
   Globe2, Building2, Factory, Cpu, Briefcase, Wrench, ShieldCheck,
-  CreditCard, AlertTriangle, HelpCircle, Boxes, Layers, Package, MapPin,
+  CreditCard, AlertTriangle, HelpCircle, MapPin,
 } from 'lucide-react';
 import { IndexPalette as KitIndexPalette } from '@/components/chart-kit/index-palette';
 import { METRIC_INDICES, DIMENSION_INDICES } from '../constants/indices';
@@ -27,9 +27,6 @@ const ICONS = {
   cost_type_code:     CreditCard,
   defect_code:        AlertTriangle,
   cause_code:         HelpCircle,
-  module:             Boxes,
-  chamber:            Layers,
-  part_group_code:    Package,
 };
 
 export function IndexPalette() {

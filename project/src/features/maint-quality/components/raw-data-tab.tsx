@@ -76,7 +76,6 @@ export function RawDataTab() {
               <th className="px-2 py-2">Line</th>
               <th className="px-2 py-2">Model</th>
               <th className="px-2 py-2">Equipment</th>
-              <th className="px-2 py-2">Module</th>
               <th className="px-2 py-2">Defect</th>
               <th className="px-2 py-2">Cause</th>
               <th className="px-2 py-2 text-right">Work Min</th>
@@ -109,7 +108,6 @@ export function RawDataTab() {
                 <td className="px-2 py-1.5 text-muted-foreground">{r.customerLineCode ?? '—'}</td>
                 <td className="px-2 py-1.5">{r.modelCode ?? '—'}</td>
                 <td className="px-2 py-1.5">{r.equipNo ?? '—'}</td>
-                <td className="px-2 py-1.5">{r.module ?? '—'}</td>
                 <td className="px-2 py-1.5" title={r.defectText ?? undefined}>{r.defectCode ?? '—'}</td>
                 <td className="px-2 py-1.5" title={r.causeText ?? undefined}>{r.causeCode ?? '—'}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">

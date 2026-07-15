@@ -23,10 +23,10 @@ import { monthToDateFrom, monthToDateTo } from '../lib/date';
 const DIMENSIONS: DimensionKey[] = [
   'country_code', 'customer_code', 'customer_line_code', 'branch', 'model_code',
   'business_type_code', 'act_type_code', 'warranty_code', 'cost_type_code',
-  'defect_code', 'cause_code', 'module', 'chamber', 'part_group_code',
+  'defect_code', 'cause_code',
 ];
 
-// 디멘전 → 룩업 테이블 (module/chamber 는 자유값이라 룩업 없음)
+// 디멘전 → 룩업 테이블
 const DIM_LOOKUP: Partial<Record<DimensionKey, { table: string; nameCol: string }>> = {
   country_code:       { table: 'lu_countries',      nameCol: 'name_en' },
   customer_code:      { table: 'lu_customers',      nameCol: 'name' },
@@ -38,7 +38,6 @@ const DIM_LOOKUP: Partial<Record<DimensionKey, { table: string; nameCol: string 
   cost_type_code:     { table: 'lu_cost_types',     nameCol: 'name' },
   defect_code:        { table: 'lu_defect_codes',   nameCol: 'name' },
   cause_code:         { table: 'lu_cause_codes',    nameCol: 'name' },
-  part_group_code:    { table: 'lu_part_groups',    nameCol: 'name' },
 };
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
@@ -187,7 +186,7 @@ export async function getFilterOptions(
 const ORDER_COLUMNS =
   'order_no, work_start_date, country_code, customer_code, customer_line_code, ' +
   'model_code, equip_no, priority_code, defect_code, defect_text, cause_code, ' +
-  'cause_text, module, chamber, part_group_code, total_working_time_min';
+  'cause_text, total_working_time_min';
 
 // raw.service_orders 에는 branch 컬럼이 없다 — branch(office) 필터는
 // branches → lu_customer_lines 매핑을 거쳐 customer_line_code 목록으로 번역한다.
@@ -263,9 +262,6 @@ export async function listOrders(req: OrdersRequest): Promise<OrdersResponse> {
     defectText: (r.defect_text as string) ?? null,
     causeCode: (r.cause_code as string) ?? null,
     causeText: (r.cause_text as string) ?? null,
-    module: (r.module as string) ?? null,
-    chamber: (r.chamber as string) ?? null,
-    partGroupCode: (r.part_group_code as string) ?? null,
     totalWorkingTimeMin: r.total_working_time_min === null ? null : Number(r.total_working_time_min),
   }));
 
