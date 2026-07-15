@@ -39,8 +39,9 @@
 |------|--------|
 | 자동 추출(20) | `lu_countries` `lu_business_types` `lu_platforms` `lu_segments` `lu_models` `lu_customers` `lu_customer_lines` `lu_work_centers` `lu_sales_modes` `lu_act_types` `lu_cost_types` `lu_warranty_codes` `lu_priorities` `lu_defect_codes` `lu_cause_codes` `lu_order_types` `lu_task_codes` `lu_damage_codes` `lu_activity_codes` `lu_material_groups` |
 | 임포트 훅 자동 적재 | `lu_personnel` (ZCSR0140D 임포트 시 작업자 자동 populate, 기존 행은 빈 값만 backfill) |
-| 수동 시드 | `lu_part_groups` (CIP/CONTROLLER… 20행, 임포트 추출 아님) |
 | orphan(미사용) | `lu_wo_types` (0행 → 정리 대상) |
+
+> (구) `lu_part_groups` 는 `service_orders.part_group_code` 제거와 함께 **2026-07-15 drop** — 실제로는 0행이었고 참조 의존성도 없었다.
 
 > D1 룩업은 모두 `code` PK. 임포트 시 `on conflict (code) do update set name=…` 으로 명칭만 최신화되어 중복이 생기지 않는다.
 >
@@ -159,10 +160,6 @@ erDiagram
         text name
     }
     lu_task_codes {
-        text code PK
-        text name
-    }
-    lu_part_groups {
         text code PK
         text name
     }
