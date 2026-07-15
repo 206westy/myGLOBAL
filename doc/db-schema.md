@@ -39,6 +39,7 @@
 |------|--------|
 | 자동 추출(20) | `lu_countries` `lu_business_types` `lu_platforms` `lu_segments` `lu_models` `lu_customers` `lu_customer_lines` `lu_work_centers` `lu_sales_modes` `lu_act_types` `lu_cost_types` `lu_warranty_codes` `lu_priorities` `lu_defect_codes` `lu_cause_codes` `lu_order_types` `lu_task_codes` `lu_damage_codes` `lu_activity_codes` `lu_material_groups` |
 | 임포트 훅 자동 적재 | `lu_personnel` (ZCSR0140D 임포트 시 작업자 자동 populate, 기존 행은 빈 값만 backfill) |
+| cascade 조합 추출 | `lu_voc_cascade` (ZCSR0010 임포트 시 `country_code × business_type_code × customer_code` 실존 조합만 추출. code/name 쌍이 아닌 **복합키 조합** 룩업이라 별도 분류) |
 | orphan(미사용) | `lu_wo_types` (0행 → 정리 대상) |
 
 > (구) `lu_part_groups` 는 `service_orders.part_group_code` 제거와 함께 **2026-07-15 drop** — 실제로는 0행이었고 참조 의존성도 없었다.
@@ -166,6 +167,17 @@ erDiagram
     lu_wo_types {
         text code PK
         text name
+    }
+    lu_voc_cascade {
+        text country_code PK "복합키"
+        text business_type_code PK
+        text customer_code PK
+    }
+    lu_personnel {
+        text worker_id PK
+        text name
+        text company
+        text company_code
     }
 
     %% Lookup hierarchy (실제 FK)
@@ -535,6 +547,10 @@ flowchart LR
 `get_voc_countries()`, `get_voc_business_types(p_country_code)`,
 `get_voc_customers(p_country_code, p_business_type_code)`,
 `get_voc_customer_lines(p_country_code, p_business_type_code, p_customer_code)` (+ 1-인자 오버로드).
+
+- **백킹 테이블 = `lookup.lu_voc_cascade`** (255행 · country 10 × business_type 7 × customer 178 의 **실존 조합만**). 앞 단계 선택값으로 다음 드롭다운을 좁히는 myVOC 필터가 이 조합을 그대로 따른다 — 예: KR → 사업유형 7개 → (KR,DS) → 고객 13개.
+- ZCSR0010(설비마스터) 임포트의 `cascadeExtractions` 가 `upsert_voc_cascade_batch` 로 채운다. 원래 `raw.equipment` 를 직접 조회하던 것을 `lookup` 단독으로 떼어낸 구조(`20260630000001_lu_voc_cascade.sql`) — 클라이언트가 raw 를 안 봐도 되게 하기 위함.
+- 호출부: `features/myvoc/server/lookups.ts`.
 
 ### CCB 검색
 `search_ccb_by_embedding(p_query_embedding vector, ...)`, `mark_ccb_embedding_dirty(p_ccb_id)`.
