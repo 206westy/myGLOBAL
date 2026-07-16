@@ -543,6 +543,13 @@ flowchart LR
 `upsert_lookup_countries_batch`, `upsert_lookup_customers_batch`, `upsert_lookup_customer_lines_batch`,
 `upsert_lookup_models_batch`, `upsert_lookup_work_centers_batch`.
 
+### 스냅샷 동기화 (삭제)
+| RPC | 용도 |
+|-----|------|
+| `sync_equipment_monthly_metrics(p_sap_equip_nos text[], p_year_months text[])` | **ZCSR0150 전용**. 업서트 직후 임포트가 호출해, `p_year_months` 범위 안에서 CSV(`p_sap_equip_nos`)에 없는 설비의 행을 삭제한다. `{deleted_count, deleted_equips}` 반환. CSV 가 다루지 않는 월은 보존(롤링 윈도우 대비). 빈 배열이면 예외. EXECUTE=service_role. |
+
+> 업서트 계열 RPC 는 **DELETE 를 하지 않는다**. 그래서 SAP 추출에서 빠진 엔티티의 행이 계속 남는데, "매월 전체" 성격인 `equipment_monthly_metrics` 만 이 RPC 로 동기화한다. 다른 팩트(`service_orders` 등)는 누적 이력이라 삭제하면 안 된다.
+
 ### VOC 캐스케이드 드롭다운
 `get_voc_countries()`, `get_voc_business_types(p_country_code)`,
 `get_voc_customers(p_country_code, p_business_type_code)`,
@@ -631,6 +638,8 @@ flowchart TD
 전 T-code별 컬럼 매핑·룩업 추출·업데이트 주기는 [`data_csv.md`](./data_csv.md) 참고.
 
 ## Recent migrations
+
+- **2026-07-16** `emm_full_snapshot_sync` — `equipment_monthly_metrics`(ZCSR0150)를 **전체 스냅샷 동기화**로 전환. 업서트가 INSERT/UPDATE 만 하고 DELETE 를 안 해서, SAP 추출에서 빠진 설비의 행이 영구히 남아 대시보드에 유령 가동시간으로 잡히던 문제. ①유령 설비 **33대·4,950행 일회성 제거**(CSV·설비마스터 양쪽에 없음) ②`sync_equipment_monthly_metrics(p_sap_equip_nos, p_year_months)` RPC 추가 — 임포트가 업서트 직후 호출해 CSV 에 없는 설비를 삭제(EXECUTE=service_role). **삭제 범위는 CSV 에 포함된 월로 한정**(롤링 윈도우 추출로 바뀌어도 과거 이력 보존), 빈 배열이면 예외로 전 행 삭제 방지, **임포트 에러 1건이라도 있으면 동기화 스킵**(부분 적재 상태에서 삭제 금지). 검증: 적용 후 DB 718,380행 = CSV 718,380행 정확히 일치, 재실행 시 `deleted_count: 0`(멱등).
 
 - **2026-07-15** `drop_service_orders_custom_cols` (+`rpcs_after_custom_col_drop`, `get_maint_rework_contribution_whitelist`) — SAP ZCSR0070D_MAINT 추출 정책 변경(CSV 가 `Plant` 에서 끝남, 이후 13개 컬럼 삭제)에 맞춰 **D0 커스텀 파생 컬럼 12개 제거**: `rework`·`rework_check`·`year`·`month`·`title_true_false`·`position`·`part_name`·`work_type`·`title_sort`·`module`·`chamber` + 생성컬럼 `part_group_code`. 이들은 `order_title` 파싱·priority 판정으로 만든 커스텀 값이라 D0 성격이 아니며, 필요해지면 D1/D2/MV 로 재구축한다. 근거: `rework` 전 행 false, `rework_check` 는 `maint_is_rework(priority_code)` 와 불일치 0건, 나머지 9개는 앱 참조 0건. 연쇄: `mv_maint_rework_monthly` 디멘전 15→12 재생성(35,230→23,479행), `mv_monthly_part_stats` drop(앱 참조 0), `mv_equipment_monthly_summary` 에서 `affected_modules` 제거, `lookup.lu_part_groups` drop(0행·의존성 0), 인덱스 6개 자동 삭제, RPC 화이트리스트 14→11(`get_maint_rework_agg`/`get_maint_rework_contribution`), `upsert_service_orders_batch` 컬럼 목록 정리, `refresh_all_materialized_views()` 3-MV 재정의. 대시보드 영향은 필터 3개·Drivers 파레토 2개·Explorer 칩 3개·Raw Data Module 열 1개 제거뿐(Heatmap·Chronic·Detail 기여도·Overview 무영향). CSV 의 `Create`/`Approval` 은 애초에 미매핑이라 DB 영향 없음.
 - **2026-07-07** `v_branch_map` — customer_line→branch 매핑을 공용 뷰 `v_branch_map`(customer_line_code → office, distinct on 1:1)으로 승격하고 maint rework MV 2개가 이 뷰를 참조하도록 재생성(수치 동일). 이후 다른 인덱스 MV 는 `left join v_branch_map` 한 줄로 브랜치 디멘전 재사용.

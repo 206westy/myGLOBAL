@@ -116,11 +116,26 @@ export function ImportProgressPanel({
                 </span>
               </div>
             </div>
-            {breakdown.inserted === 0 && breakdown.updated === 0 && (
-              <div className="mt-1.5 text-[0.7rem] text-muted-foreground">
-                기존 값과 전부 동일 — DB 는 변경되지 않았습니다.
+            {breakdown.deleted !== undefined && (
+              <div className="mt-2 text-xs">
+                <span className="text-muted-foreground">삭제(CSV 에 없음): </span>
+                <span className={cn("font-mono font-semibold", breakdown.deleted > 0 && "text-red-500")}>
+                  {breakdown.deleted.toLocaleString()}
+                </span>
+                {breakdown.deleted > 0 && breakdown.deletedEntities?.length ? (
+                  <div className="mt-1 break-all text-[0.68rem] text-muted-foreground">
+                    제거된 설비: {breakdown.deletedEntities.join(", ")}
+                  </div>
+                ) : null}
               </div>
             )}
+            {breakdown.inserted === 0 &&
+              breakdown.updated === 0 &&
+              !breakdown.deleted && (
+                <div className="mt-1.5 text-[0.7rem] text-muted-foreground">
+                  기존 값과 전부 동일 — DB 는 변경되지 않았습니다.
+                </div>
+              )}
           </div>
         )}
       </div>
