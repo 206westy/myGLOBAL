@@ -523,6 +523,14 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
     },
     transformations: {},
     lookupExtractions: [],
+    // ZCSR0150 은 "매월 전체" 추출 = 전체 스냅샷. 업서트만 하면 SAP 에서 빠진
+    // 설비의 행이 영구히 남아 대시보드에 유령 가동시간으로 잡힌다(실제로
+    // 33대·4,950행이 그렇게 쌓여 있었다). 업서트 후 CSV 에 없는 설비를 지운다.
+    fullSnapshotSync: {
+      syncRpc: "sync_equipment_monthly_metrics",
+      entityColumn: "sap_equip_no",
+      scopeColumn: "year_month",
+    },
     isUnpivot: true,
     unpivotConfig: {
       fixedColumns: [

@@ -171,6 +171,11 @@ export function ImportPage() {
                   <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary">
                     {config.targetTable}
                   </span>
+                  {config.fullSnapshotSync && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+                      전체 교체
+                    </span>
+                  )}
                   {(lookupCount > 0 || fillsPersonnel) && (
                     <span className="text-[11px] text-muted-foreground">
                       + 룩업
@@ -179,6 +184,13 @@ export function ImportPage() {
                     </span>
                   )}
                 </div>
+                {config.fullSnapshotSync && (
+                  <div className="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-relaxed text-amber-800">
+                    <b>항상 최신 &ldquo;전체&rdquo; 추출로 교체하세요.</b> 이 CSV 가 곧 정답으로
+                    취급되어, <b>CSV 에 없는 설비의 데이터는 삭제</b>됩니다. 일부만 추출한 파일을
+                    올리면 나머지 설비가 지워집니다. (삭제 범위는 CSV 에 포함된 월로 한정)
+                  </div>
+                )}
                 {isRunning && phase && (
                   <div className="mt-1 text-xs font-medium text-yellow-600">
                     {phase}...

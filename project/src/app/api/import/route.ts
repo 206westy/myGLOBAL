@@ -278,6 +278,39 @@ export async function POST(request: Request) {
           })
         }
 
+        // Phase 4.5: 전체 스냅샷 동기화 — CSV 에 없는 엔티티 제거
+        // 업서트는 INSERT/UPDATE 만 하므로, SAP 추출에서 빠진 설비의 행이
+        // 그대로 남는다. 스냅샷 T-code 는 CSV 가 곧 정답이므로 여기서 지운다.
+        // 삭제 범위는 CSV 가 다루는 기간(scopeColumn) 안으로만 한정한다 —
+        // 추출이 롤링 윈도우로 바뀌어도 과거 이력이 날아가지 않도록.
+        let deletedCount: number | undefined
+        let deletedEntities: string[] | undefined
+        if (config.fullSnapshotSync && errorCount === 0) {
+          const { syncRpc, entityColumn, scopeColumn } = config.fullSnapshotSync
+          const entities = [...new Set(transformedRows.map((r) => r[entityColumn]).filter(Boolean))]
+          const scopes = [...new Set(transformedRows.map((r) => r[scopeColumn]).filter(Boolean))]
+
+          const { data: syncData, error: syncError } = await supabase.rpc(syncRpc, {
+            p_sap_equip_nos: entities,
+            p_year_months: scopes,
+          })
+
+          if (syncError) {
+            // 적재는 성공했으므로 임포트를 실패시키진 않되, 유령 행이 남았다는
+            // 사실은 반드시 알린다.
+            const msg = toErrorMessage(syncError)
+            console.error(`[import] ${syncRpc} failed:`, msg)
+            allErrors.push({
+              row: 0,
+              message: `적재는 완료됐으나 스냅샷 동기화 실패 — CSV 에 없는 옛 데이터가 남아 있을 수 있습니다: ${msg}`,
+            })
+          } else {
+            const r = syncData as { deleted_count?: number; deleted_equips?: string[] }
+            deletedCount = r?.deleted_count ?? 0
+            deletedEntities = (r?.deleted_equips ?? []).slice(0, 50)
+          }
+        }
+
         // Phase 5: Refresh MVs
         send({ type: "phase", phase: "refreshing_views" })
         const { error: refreshError } = await supabase.rpc("refresh_all_materialized_views")
@@ -315,9 +348,15 @@ export async function POST(request: Request) {
             errorCount,
             durationMs,
             breakdown:
-              insertedCount === null
+              insertedCount === null && deletedCount === undefined
                 ? undefined
-                : { inserted: insertedCount, updated: updatedCount, skipped: skippedCount },
+                : {
+                    inserted: insertedCount ?? 0,
+                    updated: updatedCount,
+                    skipped: skippedCount,
+                    deleted: deletedCount,
+                    deletedEntities,
+                  },
             errors: allErrors.slice(0, 100),
           },
         })

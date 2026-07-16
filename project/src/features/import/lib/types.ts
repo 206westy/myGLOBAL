@@ -62,6 +62,13 @@ export interface ImportBreakdown {
   inserted: number
   updated: number
   skipped: number
+  /**
+   * 전체 스냅샷 동기화로 삭제된 행 수. fullSnapshotSync T-code 에서만 채워진다.
+   * CSV 에 없어서 지워진 = SAP 에서 사라진 엔티티의 잔재.
+   */
+  deleted?: number
+  /** 삭제된 엔티티 키 목록(감사용). 많으면 앞부분만. */
+  deletedEntities?: string[]
 }
 
 export type TransformType =
@@ -104,6 +111,19 @@ export interface TcodeConfig {
     fixedColumns: string[]
     divisionColumn: string
     monthColumnPattern: RegExp
+  }
+  /**
+   * 전체 스냅샷 T-code. CSV 가 "그 시점의 전부"라서, 업서트 후 CSV 에 없는
+   * 행을 지워야 DB 가 CSV 와 일치한다(업서트만으로는 유령 행이 쌓인다).
+   * 설정되면 임포트 마지막에 syncRpc 를 호출하고, 화면에 교체 안내를 띄운다.
+   */
+  fullSnapshotSync?: {
+    /** 업서트 후 호출할 삭제 동기화 RPC */
+    syncRpc: string
+    /** 동기화 대상 엔티티 키가 담긴 DB 컬럼 (예: sap_equip_no) */
+    entityColumn: string
+    /** 삭제 범위를 한정할 기간 키가 담긴 DB 컬럼 (예: year_month) */
+    scopeColumn: string
   }
 }
 
