@@ -15,7 +15,7 @@ description: Use when working with Supabase database - querying tables, viewing 
    - 그 외 IP → 원격 (팀장 PC)
 3. DB 접속 정보:
    - host: 추출한 IP
-   - port: `54322`
+   - port: `55322`
    - user: `postgres`
    - password: `postgres`
    - database: `postgres`
@@ -25,19 +25,19 @@ description: Use when working with Supabase database - querying tables, viewing 
 ### 테이블 목록 조회
 
 ```bash
-psql -h <IP> -p 54322 -U postgres -d postgres -c "\dt public.*"
+psql -h <IP> -p 55322 -U postgres -d postgres -c "\dt public.*"
 ```
 
 ### 테이블 스키마 확인
 
 ```bash
-psql -h <IP> -p 54322 -U postgres -d postgres -c "\d+ 테이블명"
+psql -h <IP> -p 55322 -U postgres -d postgres -c "\d+ 테이블명"
 ```
 
 ### 데이터 조회
 
 ```bash
-psql -h <IP> -p 54322 -U postgres -d postgres -c "SELECT * FROM 테이블명 LIMIT 20"
+psql -h <IP> -p 55322 -U postgres -d postgres -c "SELECT * FROM 테이블명 LIMIT 20"
 ```
 
 ### 마이그레이션 생성 + 적용
@@ -52,12 +52,12 @@ psql -h <IP> -p 54322 -U postgres -d postgres -c "SELECT * FROM 테이블명 LIM
 
 3. **마이그레이션 적용**
    ```bash
-   psql -h <IP> -p 54322 -U postgres -d postgres -f supabase/migrations/<생성된파일>.sql
+   psql -h <IP> -p 55322 -U postgres -d postgres -f supabase/migrations/<생성된파일>.sql
    ```
 
 4. **적용 확인**
    ```bash
-   psql -h <IP> -p 54322 -U postgres -d postgres -c "\dt public.*"
+   psql -h <IP> -p 55322 -U postgres -d postgres -c "\dt public.*"
    ```
 
 ### RLS 정책 추가
@@ -89,7 +89,7 @@ $$ LANGUAGE plpgsql;
 ```bash
 cd project
 bash supabase/backup.sh                    # 로컬 DB 백업
-bash supabase/backup.sh 10.1.0.71 54322    # 원격 DB 백업
+bash supabase/backup.sh 10.1.0.71 55322    # 원격 DB 백업
 ```
 
 백업 파일: `supabase/backups/backup_YYYYMMDD_HHMMSS.sql` (7일간 보관, 자동 정리)

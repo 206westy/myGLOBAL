@@ -7,13 +7,14 @@ export type SubTab = 'overview' | 'live' | 'forecast';
 export type SidebarItem =
   | 'overview'
   | 'creation-approval'
-  | 'maint-rework'
+  | 'maint-quality'
   | 'setup-rework'
   | 'setup-lead-time'
   | 'gcb-openings'
   | 'workload'
   | 'part-life-ftfr'
   | 'live-monitoring'
+  | 'business-trips'
   | 'forecast-trend';
 export type Period = 'monthly' | 'quarterly' | 'yearly';
 export type DetailTab = 'chart' | 'detail' | 'raw-data';

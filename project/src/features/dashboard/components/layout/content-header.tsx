@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils';
 import { useDashboardStore } from '../../hooks/use-dashboard-store';
 import { MAIN_TABS, MAIN_TAB_LABELS, SIDEBAR_LABELS } from '../../constants/nav';
 import { type MainTab, type DetailTab } from '../../hooks/use-dashboard-store';
+import { WorkspaceNavPopover } from '@/features/workspace/components/workspace-nav-popover';
+import { MaintQualityDetailTabs } from '@/features/maint-quality/components/maint-quality-tab-pills';
 
 const TAB_ROUTES: Record<MainTab, string> = {
   dashboard:  '/dashboard',
@@ -50,6 +52,9 @@ function DashboardHeaderBar() {
           {kpiLabel}
         </span>
         <div className="h-4 w-px bg-outline-variant/40" />
+        {activeSidebarItem === 'maint-quality' ? (
+          <MaintQualityDetailTabs />
+        ) : (
         <div className="flex items-center gap-0.5">
           {DETAIL_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -71,6 +76,7 @@ function DashboardHeaderBar() {
             );
           })}
         </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
@@ -99,14 +105,32 @@ export function ContentHeader() {
     <div className="shrink-0 bg-card border-b border-outline-variant/30">
       {/* Row 1: Page title + tab navigation + action icons */}
       <div className="flex h-14 items-center justify-between px-7">
-        <h1 className="font-headline text-[1.45rem] font-bold tracking-tight text-foreground">
-          {pageTitle}
-        </h1>
+        {/* 제목 클릭 시 현재 메인 탭의 루트로 이동 (서브 페이지에서 허브로 빠지기 위함) */}
+        <Link
+          href={TAB_ROUTES[activeMainTab]}
+          className="rounded-md transition-colors hover:text-primary"
+        >
+          <h1 className="font-headline text-[1.45rem] font-bold tracking-tight text-foreground hover:text-primary">
+            {pageTitle}
+          </h1>
+        </Link>
 
         <div className="flex items-center gap-1">
           {MAIN_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMainTab === tab.id;
+
+            // Workspace 탭은 호버 드롭다운 컴포넌트로 교체
+            if (tab.id === 'workspace') {
+              return (
+                <WorkspaceNavPopover
+                  key={tab.id}
+                  tabIcon={Icon}
+                  tabLabel={tab.label}
+                />
+              );
+            }
+
             return (
               <Link
                 key={tab.id}

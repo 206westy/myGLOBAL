@@ -36,6 +36,6 @@ git add . && git commit -m "feat: 설명" && git push origin feature/기능명
 
 ### Supabase
 
-- 로컬 Docker 기반 (`127.0.0.1:54321`)
+- 팀 공유 원격 Docker (`192.168.21.132:55321`)
 - `.env.local`은 gitignore 대상 — 팀원에게 별도 공유
 - Supabase MCP 도구 사용 금지, CLI(`npx supabase`)와 `psql`만 사용

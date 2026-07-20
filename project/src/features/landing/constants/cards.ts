@@ -5,7 +5,7 @@ export interface LandingCardData {
   id: string;
   title: string;
   subtitle: string;
-  badge: string;
+  tags: string[];
   icon: LucideIcon;
   href: string;
 }
@@ -15,7 +15,7 @@ export const LANDING_CARDS: LandingCardData[] = [
     id: 'dashboard',
     title: 'Dashboard',
     subtitle: 'Real-time KPI, equipment status, and predictive analytics',
-    badge: 'mySITE · mySERVICE · mySUPPORT',
+    tags: ['mySITE', 'mySERVICE', 'mySUPPORT'],
     icon: LayoutDashboard,
     href: '/dashboard',
   },
@@ -23,7 +23,7 @@ export const LANDING_CARDS: LandingCardData[] = [
     id: 'workspace',
     title: 'Workspace',
     subtitle: 'Automation agents that handle routine operational tasks',
-    badge: 'Agents',
+    tags: ['Agents', 'myJOBS', 'myVOC', 'myWORKS'],
     icon: Workflow,
     href: '/workspace',
   },
@@ -31,7 +31,7 @@ export const LANDING_CARDS: LandingCardData[] = [
     id: 'strategy',
     title: 'Strategy',
     subtitle: 'CIP planning, kanban boards, and project timelines',
-    badge: 'myATHENA',
+    tags: ['myATHENA'],
     icon: Target,
     href: '/strategy',
   },

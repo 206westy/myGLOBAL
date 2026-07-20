@@ -27,7 +27,7 @@ npm install
 
 ```bash
 # project/.env.local
-NEXT_PUBLIC_SUPABASE_URL=http://<팀장 PC IP>:54321
+NEXT_PUBLIC_SUPABASE_URL=http://192.168.21.132:55321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=(팀장에게 받은 키)
 SUPABASE_SERVICE_ROLE_KEY=(팀장에게 받은 키)
 ```
@@ -51,9 +51,9 @@ Supabase는 팀장 PC의 Docker에서 실행됩니다. 동료는 Docker/Supabase
 
 | 항목 | URL |
 |------|-----|
-| Supabase API | `http://<팀장IP>:54321` |
+| Supabase API | `http://192.168.21.132:55321` |
 | Supabase Studio (웹 UI) | `http://<팀장IP>:54323` |
-| DB 직접 접속 (psql) | `psql -h <팀장IP> -p 54322 -U postgres -d postgres` (비번: `postgres`) |
+| DB 직접 접속 (psql) | `psql -h 192.168.21.132 -p 55322 -U postgres -d postgres` (비번: `postgres`) |
 
 > 팀장 IP가 바뀌면 `.env.local`의 IP만 바꾸면 됩니다. 키는 동일.
 
@@ -72,7 +72,7 @@ npx supabase migration new 마이그레이션이름
 # 2. supabase/migrations/ 에 생성된 .sql 파일에 SQL 작성
 
 # 3. 원격 DB에 마이그레이션 적용
-psql -h <팀장IP> -p 54322 -U postgres -d postgres -f supabase/migrations/파일명.sql
+psql -h 192.168.21.132 -p 55322 -U postgres -d postgres -f supabase/migrations/파일명.sql
 ```
 
 **주의:**

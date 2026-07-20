@@ -83,6 +83,18 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
       created_on: "date",
     },
     lookupExtractions: SHARED_LOOKUPS_EQUIPMENT,
+    cascadeExtractions: [
+      {
+        table: 'lu_voc_cascade',
+        rpcFunction: 'upsert_voc_cascade_batch',
+        columns: {
+          country_code: 'Country',
+          business_type_code: 'Business Type',
+          customer_code: 'Customer',
+        },
+        keyColumns: ['country_code', 'business_type_code', 'customer_code'],
+      },
+    ],
   },
 
   ZCSR0070D_INSTALL: {
@@ -257,17 +269,6 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
       "Duration": "duration",
       "Unit": "duration_unit",
       "Plant": "plant",
-      "Rework": "rework",
-      "Year": "year",
-      "Month": "month",
-      "Title Sort": "title_sort",
-      "True/False": "title_true_false",
-      "Module": "module",
-      "Chamber": "chamber",
-      "Position": "position",
-      "Part Name": "part_name",
-      "Work type": "work_type",
-      "Rework Check": "rework_check",
       "Billing": "billing",
       "\uC0C1\uD0DC": "status",
     },
@@ -277,9 +278,6 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
       status_pct: "commaNumber",
       total_working_time_min: "commaNumber",
       duration: "commaNumber",
-      year: "integer",
-      rework: "booleanTF",
-      title_true_false: "booleanTF",
       plan_start_date: "date",
       plan_end_date: "date",
       created_at: "date",
@@ -525,6 +523,14 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
     },
     transformations: {},
     lookupExtractions: [],
+    // ZCSR0150 은 "매월 전체" 추출 = 전체 스냅샷. 업서트만 하면 SAP 에서 빠진
+    // 설비의 행이 영구히 남아 대시보드에 유령 가동시간으로 잡힌다(실제로
+    // 33대·4,950행이 그렇게 쌓여 있었다). 업서트 후 CSV 에 없는 설비를 지운다.
+    fullSnapshotSync: {
+      syncRpc: "sync_equipment_monthly_metrics",
+      entityColumn: "sap_equip_no",
+      scopeColumn: "year_month",
+    },
     isUnpivot: true,
     unpivotConfig: {
       fixedColumns: [
@@ -540,53 +546,6 @@ export const TCODE_CONFIGS: Record<TcodeKey, TcodeConfig> = {
       divisionColumn: "Division",
       monthColumnPattern: /^\d{6}$/,
     },
-  },
-
-  ZSDR0030D: {
-    tcode: "ZSDR0030D",
-    label: "ZSDR0030D \uD574\uC678FCST",
-    description: "International Sales Forecast - \uD574\uC678 \uC218\uC8FC \uACC4\uD68D",
-    targetTable: "sales_forecast_intl",
-    rpcFunction: "upsert_sales_forecast_intl_batch",
-    csvHeaderMap: {
-      "\uC601\uC5C5\uC870\uC9C1": "sales_org_code",
-      "\uC601\uC5C5\uC870\uC9C1\uBA85": "sales_org_name",
-      "\uC720\uD1B5\uACBD\uB85C": "distribution_channel",
-      "\uD50C\uB79C\uD2B8": "plant_code",
-      "\uD50C\uB79C\uD2B8\uBA85": "plant_name",
-      "\uCD5C\uC885\uACE0\uAC1D": "end_customer_code",
-      "\uCD5C\uC885\uACE0\uAC1D\uBA85": "end_customer_name",
-      "\uD310\uB9E4\uCC98(S/O)": "customer_code",
-      "\uD310\uB9E4\uCC98\uBA85(S/O)": "customer_name",
-      "\uACE0\uAC1D \uACF5\uC7A5/\uB77C\uC778": "customer_line_code",
-      "\uACE0\uAC1D \uACF5\uC7A5/\uB77C\uC778 \uBA85": "customer_line_name",
-      "DEVICE": "device_code",
-      "DEVICE \uBA85": "device_name",
-      "\uC0AC\uC5C5\uAD70": "business_type_code",
-      "\uC0AC\uC5C5\uAD70\uBA85": "business_type_name",
-      "\uBAA8\uB378 \uCF54\uB4DC": "model_code",
-      "\uBAA8\uB378\uCF54\uB4DC\uBA85": "model_name",
-      "\uB9E4\uCD9C\uC720\uD615": "sales_type_code",
-      "\uB9E4\uCD9C\uC720\uD615\uBA85": "sales_type_name",
-      "W/O-\uACC4\uD68D": "wo_planned",
-      "W/O-\uC2E4\uC801": "wo_actual",
-      "\uD310\uB9E4\uACC4\uD68D\uC218\uB7C9": "planned_qty",
-      "\uACC4\uD68D\uD310\uAC00": "planned_price",
-      "\uD1B5\uD654": "currency",
-      "\uCD9C\uD558\uACC4\uD68D\uB144\uC6D4": "shipping_plan_ym",
-      "\uCD9C\uD558\uC2E4\uC801\uB144\uC6D4": "shipping_actual_ym",
-      "\uB9E4\uCD9C\uACC4\uD68D\uB144\uC6D4": "revenue_plan_ym",
-      "\uB9E4\uCD9C\uC2E4\uC801\uB144\uC6D4": "revenue_actual_ym",
-      "PM\uC218": "pm_count",
-      "\uC0C1\uD0DC": "_status",
-      "\uBA54\uC2DC\uC9C0": "_message",
-    },
-    transformations: {
-      planned_qty: "integer",
-      planned_price: "commaNumber",
-      pm_count: "integer",
-    },
-    lookupExtractions: [],
   },
 
   ZSDR0040D: {
@@ -644,6 +603,5 @@ export const TCODE_IMPORT_ORDER: TcodeKey[] = [
   "ZCSR0140D",
   "ZCSR0100",
   "ZCSR0150",
-  "ZSDR0030D",
   "ZSDR0040D",
 ]
