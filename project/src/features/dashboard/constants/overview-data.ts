@@ -31,8 +31,8 @@ export const KPIS: KpiData[] = [
     deltaLabel: '+1.2%',
   },
   {
-    id: 'maint-rework',
-    label: 'Maint Rework',
+    id: 'maint-quality',
+    label: 'Maint Quality',
     value: '10.5%',
     delta: '-0.8%',
     isPositive: true,

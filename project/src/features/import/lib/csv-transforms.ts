@@ -44,6 +44,17 @@ export function emptyToNull(value: string): string | null {
   return value.trim()
 }
 
+// SAP exports the same model under inconsistent zero-padding ("033" vs "33"),
+// which spawned phantom duplicate lu_models rows keyed by code. Collapse every
+// variant to a single canonical form by stripping leading zeros.
+export function stripLeadingZeros(value: string): string {
+  if (value == null) return value
+  const trimmed = value.trim()
+  if (trimmed === "") return trimmed
+  const stripped = trimmed.replace(/^0+/, "")
+  return stripped === "" ? "0" : stripped
+}
+
 export function parseIntSafe(value: string): number | null {
   if (!value || value.trim() === "") return null
   const cleaned = value.replace(/,/g, "").trim()

@@ -99,7 +99,7 @@ myGLOBAL 프로젝트의 현재 기술 스택과 채택 이유를 정리한 문�
 
 | 기술 | 용도 | 채택 이유 |
 |---|---|---|
-| **Supabase (Local)** | Postgres + Auth + Storage | **로컬 인스턴스만 사용** (MCP 도구 사용 금지). CLI(`npx supabase`)와 `psql` (127.0.0.1:54322 / postgres/postgres)로 작업. 마이그레이션 파일은 `supabase/migrations/` 에 저장 (현재 18개). |
+| **Supabase (Team 원격)** | Postgres + Auth + Storage | **팀 공유 원격 인스턴스**(셀프호스팅 `192.168.21.132`, MCP 금지). 조회는 `psql` (192.168.21.132:55322 / postgres/postgres). 스키마 분리: `raw`(D0)/`lookup`(lu_*, 읽기전용)/`public`(D2·MV). 마이그레이션은 `supabase/migrations/`, 동료가 Studio에서 적용. |
 | **@supabase/supabase-js** | Supabase JS 클라이언트 | RLS·realtime·auth 통합. |
 
 > **마이그레이션 정책**: 모든 스키마 변경은 마이그레이션 파일로만 한다. MV(materialized view)·RPC도 마이그레이션으로 관리.

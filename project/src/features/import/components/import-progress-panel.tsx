@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import type { ImportPhase } from "../lib/types"
+import type { ImportPhase, ImportBreakdown } from "../lib/types"
 
 interface ImportProgressPanelProps {
   phase: ImportPhase | null
@@ -11,6 +11,8 @@ interface ImportProgressPanelProps {
     successCount: number
     errorCount: number
   }
+  /** DB 실제 반영 내역. 지원 RPC 가 있는 T-code 에서만 전달된다. */
+  breakdown?: ImportBreakdown | null
   startTime: number | null
 }
 
@@ -26,6 +28,7 @@ const PHASE_LABELS: Record<ImportPhase, string> = {
 export function ImportProgressPanel({
   phase,
   progress,
+  breakdown,
   startTime,
 }: ImportProgressPanelProps) {
   if (!phase) return null
@@ -75,7 +78,7 @@ export function ImportProgressPanel({
             </span>
           </div>
           <div>
-            <span className="text-muted-foreground">성공: </span>
+            <span className="text-muted-foreground">처리: </span>
             <span className="font-mono text-green-600">
               {progress.successCount.toLocaleString()}
             </span>
@@ -87,6 +90,54 @@ export function ImportProgressPanel({
             </span>
           </div>
         </div>
+
+        {breakdown && (
+          <div className="mt-3 border-t border-outline-variant/30 pt-3">
+            <div className="mb-1.5 text-[0.7rem] text-muted-foreground">
+              DB 실제 반영
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              <div>
+                <span className="text-muted-foreground">신규: </span>
+                <span className="font-mono font-semibold text-primary">
+                  {breakdown.inserted.toLocaleString()}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">변경: </span>
+                <span className="font-mono font-semibold text-primary">
+                  {breakdown.updated.toLocaleString()}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">동일(skip): </span>
+                <span className="font-mono text-muted-foreground">
+                  {breakdown.skipped.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            {breakdown.deleted !== undefined && (
+              <div className="mt-2 text-xs">
+                <span className="text-muted-foreground">삭제(CSV 에 없음): </span>
+                <span className={cn("font-mono font-semibold", breakdown.deleted > 0 && "text-red-500")}>
+                  {breakdown.deleted.toLocaleString()}
+                </span>
+                {breakdown.deleted > 0 && breakdown.deletedEntities?.length ? (
+                  <div className="mt-1 break-all text-[0.68rem] text-muted-foreground">
+                    제거된 설비: {breakdown.deletedEntities.join(", ")}
+                  </div>
+                ) : null}
+              </div>
+            )}
+            {breakdown.inserted === 0 &&
+              breakdown.updated === 0 &&
+              !breakdown.deleted && (
+                <div className="mt-1.5 text-[0.7rem] text-muted-foreground">
+                  기존 값과 전부 동일 — DB 는 변경되지 않았습니다.
+                </div>
+              )}
+          </div>
+        )}
       </div>
     </div>
   )

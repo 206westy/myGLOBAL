@@ -1,6 +1,3 @@
-중요
-
-
 ## Tech Stack
 
 Next.js 15 · React 19 · TypeScript · Tailwind CSS · shadcn/ui · Supabase
@@ -125,12 +122,12 @@ npm run build    # 빌드 확인
 npm run lint     # 린트 확인
 ```
 
-### Supabase (로컬)
+### Supabase (팀 공유 원격)
 
-Supabase는 한 사람의 로컬 Docker에서 실행. `.env.local` 파일에 URL과 키를 넣고, 팀원에게는 `.env.local` 내용을 별도 공유.
+Supabase는 팀 공유 원격 Docker(`192.168.21.132`)에서 실행. `.env.local` 파일에 URL과 키를 넣고, 키는 팀원에게 별도 공유.
 
 ```env
 # .env.local 예시
-NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_URL=http://192.168.21.132:55321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```

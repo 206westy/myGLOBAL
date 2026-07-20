@@ -6,6 +6,7 @@ import type {
   ImportPhase,
   ImportError,
   ImportLogEntry,
+  ImportBreakdown,
 } from "../lib/types"
 
 interface ImportStore {
@@ -21,6 +22,8 @@ interface ImportStore {
     successCount: number
     errorCount: number
   }
+  /** DB 실제 반영 내역. 지원 안 하는 T-code 는 null. */
+  breakdown: ImportBreakdown | null
   errors: ImportError[]
   isImporting: boolean
 
@@ -35,6 +38,7 @@ interface ImportStore {
     successCount: number
     errorCount: number
   }) => void
+  setBreakdown: (b: ImportBreakdown | null) => void
   addErrors: (errors: ImportError[]) => void
   setIsImporting: (v: boolean) => void
   setImportHistory: (h: ImportLogEntry[]) => void
@@ -50,6 +54,7 @@ export const useImportStore = create<ImportStore>((set) => ({
   csvColumns: [],
   phase: null,
   progress: initialProgress,
+  breakdown: null,
   errors: [],
   isImporting: false,
   importHistory: [],
@@ -59,6 +64,7 @@ export const useImportStore = create<ImportStore>((set) => ({
     set({ file, csvRowCount: rowCount, csvColumns: columns }),
   setPhase: (phase) => set({ phase }),
   setProgress: (progress) => set({ progress }),
+  setBreakdown: (breakdown) => set({ breakdown }),
   addErrors: (errors) =>
     set((s) => ({ errors: [...s.errors, ...errors].slice(0, 500) })),
   setIsImporting: (isImporting) => set({ isImporting }),
@@ -70,6 +76,7 @@ export const useImportStore = create<ImportStore>((set) => ({
       csvColumns: [],
       phase: null,
       progress: initialProgress,
+      breakdown: null,
       errors: [],
       isImporting: false,
     }),

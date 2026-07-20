@@ -1,7 +1,7 @@
 'use client';
 
-import { PlaceholderPage } from '@/features/dashboard/components/placeholder/placeholder-page';
+import { AppHub } from '@/features/workspace/components/app-hub';
 
-export default function WorkspaceRoute() {
-  return <PlaceholderPage name="Workspace" />;
+export default function WorkspacePage() {
+  return <AppHub />;
 }
